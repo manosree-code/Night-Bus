@@ -120,7 +120,29 @@
     streetlights: [],
     fogBanks: [],
     roadsideProps: [],
+    busStops: [],
+    activeBusStop: null,
+    stopsCleared: 0,
   };
+
+  function createBusStop(x) {
+    const variants = [
+      { kind: "shelter", isSafe: true, label: "404" },
+      { kind: "lantern", isSafe: true, label: "BUS STOP" },
+      { kind: "brick", isSafe: true, label: "ROUTE 404" },
+      { kind: "broken", isSafe: false, label: "NO STOP" },
+      { kind: "cursed", isSafe: false, label: "???" },
+    ];
+    const pick = variants[Math.floor(Math.random() * variants.length)];
+    return {
+      x,
+      kind: pick.kind,
+      isSafe: pick.isSafe,
+      label: pick.label,
+      handled: false,
+      flickerOffset: Math.random() * 6,
+    };
+  }
 
   function initWorld() {
     state.trees = [];
@@ -168,6 +190,11 @@
     state.roadsideProps = [
       { x: 420, type: "sign", label: "404" },
       { x: 1080, type: "sign", label: "NO EXIT" },
+    ];
+
+    state.busStops = [
+      createBusStop(CONFIG.width + 240),
+      createBusStop(CONFIG.width + 1120),
     ];
 
     state.rain = [];
@@ -312,8 +339,14 @@
     state.bus.headlightsOn = true;
     state.bus.battery = 100;
     state.bus.sanity = 100;
+    state.activeBusStop = null;
+    state.stopsCleared = 0;
+    state.busStops = [
+      createBusStop(CONFIG.width + 240),
+      createBusStop(CONFIG.width + 1120),
+    ];
 
-    showMessage("Stay on the lonely road. Keep your headlights on.", 3.6);
+    showMessage("Watch the roadside. Press [E] or [Space] at safe bus stops.", 4.0);
     updateHUD();
   }
 
@@ -410,6 +443,25 @@
         showMessage("The bus headlight battery is drained.", 2.2);
       }
     }
+
+    if ((code === "KeyE" || code === "Space") && state.activeBusStop) {
+      const stop = state.activeBusStop;
+      stop.handled = true;
+      state.activeBusStop = null;
+
+      if (stop.isSafe) {
+        state.stopsCleared += 1;
+        state.bus.sanity = Math.min(100, state.bus.sanity + 18);
+        state.bus.battery = Math.min(100, state.bus.battery + 25);
+        audio.playClick(820);
+        showMessage(`Safe stop #${state.stopsCleared}! Passengers board quietly.`, 3.4);
+      } else {
+        state.bus.sanity = Math.max(0, state.bus.sanity - 32);
+        state.powerDipDuration = 0.9;
+        audio.playClick(220);
+        showMessage("Wrong stop! Something cold brushed against the doors...", 3.8);
+      }
+    }
   });
 
   window.addEventListener("keyup", (e) => {
@@ -480,6 +532,19 @@
       if (lamp.x < -320) {
         lamp.x = CONFIG.width + CONFIG.streetlightInterval + Math.random() * 480;
         lamp.faulty = Math.random() < 0.45;
+      }
+    }
+
+    // Bus stops along the roadside
+    for (let i = 0; i < state.busStops.length; i++) {
+      const stop = state.busStops[i];
+      stop.x -= state.bus.speed * 0.96 * dt;
+      if (stop.x < -220) {
+        if (state.mode === GAME_STATE.PLAYING && stop.isSafe && !stop.handled) {
+          state.bus.sanity = Math.max(0, state.bus.sanity - 8);
+          showMessage("You drove past a safe bus stop...", 2.4);
+        }
+        state.busStops[i] = createBusStop(CONFIG.width + 420 + Math.random() * 460);
       }
     }
 
@@ -567,6 +632,17 @@
       bus.sanity += CONFIG.bus.sanityRecoverInLight * dt;
     }
     bus.sanity = Math.max(0, Math.min(100, bus.sanity));
+
+    // Check nearby bus stop for [E] / [Space] selection
+    state.activeBusStop = null;
+    const busCenterX = bus.x + CONFIG.bus.width * 0.5;
+    for (const stop of state.busStops) {
+      if (stop.handled) continue;
+      if (Math.abs(stop.x - busCenterX) < 175) {
+        state.activeBusStop = stop;
+        break;
+      }
+    }
 
     // Countdown timer toward the next stop
     state.routeTimer = Math.max(0, state.routeTimer - dt);
@@ -898,6 +974,155 @@
 
     // Low road-hugging fog behind the bus
     drawFogBand(ctx, 2, 0.85);
+  }
+
+  function drawBusStops() {
+    const baseY = 516;
+    for (const stop of state.busStops) {
+      if (stop.x < -160 || stop.x > CONFIG.width + 160) continue;
+      const sx = stop.x;
+
+      ctx.save();
+      if (stop.kind === "shelter") {
+        // Safe #1: Warm Glass Shelter
+        const glow = ctx.createRadialGradient(sx, baseY - 48, 8, sx, baseY - 48, 95);
+        glow.addColorStop(0, "rgba(255, 206, 120, 0.34)");
+        glow.addColorStop(1, "rgba(255, 206, 120, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sx, baseY - 48, 95, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(38, 52, 66, 0.45)";
+        ctx.fillRect(sx - 34, baseY - 68, 68, 68);
+        ctx.strokeStyle = "#3a4552";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sx - 34, baseY - 68, 68, 68);
+        ctx.fillStyle = "#1c242e";
+        ctx.fillRect(sx - 40, baseY - 74, 80, 8);
+        // Warm overhead light & bench
+        ctx.fillStyle = "#ffe29a";
+        ctx.fillRect(sx - 18, baseY - 66, 36, 4);
+        ctx.fillStyle = "#4b382a";
+        ctx.fillRect(sx - 24, baseY - 18, 48, 5);
+        ctx.fillRect(sx - 20, baseY - 13, 4, 13);
+        ctx.fillRect(sx + 16, baseY - 13, 4, 13);
+      } else if (stop.kind === "lantern") {
+        // Safe #2: Lit Lantern Post + Wooden Bench
+        const glow = ctx.createRadialGradient(sx - 22, baseY - 74, 6, sx - 22, baseY - 74, 85);
+        glow.addColorStop(0, "rgba(255, 224, 148, 0.42)");
+        glow.addColorStop(1, "rgba(255, 224, 148, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sx - 22, baseY - 74, 85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#1c2026";
+        ctx.fillRect(sx - 24, baseY - 82, 5, 82);
+        ctx.fillStyle = "#ffe5a3";
+        ctx.beginPath();
+        ctx.arc(sx - 21.5, baseY - 80, 6, 0, Math.PI * 2);
+        ctx.fill();
+        // Route sign
+        ctx.fillStyle = "#2b4257";
+        ctx.fillRect(sx - 16, baseY - 66, 34, 16);
+        ctx.fillStyle = "#e8dfd0";
+        ctx.font = "bold 7px monospace";
+        ctx.fillText(stop.label, sx - 13, baseY - 56);
+        // Bench
+        ctx.fillStyle = "#563e2c";
+        ctx.fillRect(sx - 4, baseY - 16, 40, 5);
+        ctx.fillRect(sx, baseY - 11, 4, 11);
+        ctx.fillRect(sx + 28, baseY - 11, 4, 11);
+      } else if (stop.kind === "brick") {
+        // Safe #3: Old Brick Waiting Booth
+        const glow = ctx.createRadialGradient(sx, baseY - 42, 6, sx, baseY - 42, 85);
+        glow.addColorStop(0, "rgba(245, 188, 92, 0.3)");
+        glow.addColorStop(1, "rgba(245, 188, 92, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sx, baseY - 42, 85, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#3a2320";
+        ctx.fillRect(sx - 30, baseY - 64, 60, 64);
+        ctx.fillStyle = "#1a1414";
+        ctx.fillRect(sx - 16, baseY - 50, 32, 50);
+        ctx.fillStyle = "#ffcf70";
+        ctx.fillRect(sx - 10, baseY - 60, 20, 5);
+        ctx.fillStyle = "#261a18";
+        ctx.fillRect(sx - 34, baseY - 70, 68, 7);
+      } else if (stop.kind === "broken") {
+        // Unsafe #1: Shattered Dark Shelter + Shadowy Figure
+        const flicker = Math.sin(state.time * 22 + stop.flickerOffset) > 0.3 ? 0.38 : 0.06;
+        const glow = ctx.createRadialGradient(sx, baseY - 45, 4, sx, baseY - 45, 70);
+        glow.addColorStop(0, `rgba(195, 42, 42, ${flicker})`);
+        glow.addColorStop(1, "rgba(195, 42, 42, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(sx, baseY - 45, 70, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(sx, baseY);
+        ctx.rotate(0.05);
+        ctx.strokeStyle = "#24282e";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-32, -66, 64, 66);
+        ctx.fillStyle = "#15171c";
+        ctx.fillRect(-36, -72, 72, 7);
+        // Shadowy figure inside
+        ctx.fillStyle = "#060709";
+        ctx.beginPath();
+        ctx.arc(4, -46, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-4, -39, 16, 39);
+        ctx.restore();
+      } else {
+        // Unsafe #2: Tilted Cursed Post + Glowing Eyes
+        ctx.save();
+        ctx.translate(sx, baseY);
+        ctx.rotate(-0.08);
+        ctx.fillStyle = "#181416";
+        ctx.fillRect(-3, -78, 6, 78);
+        ctx.fillStyle = "#3a1b1b";
+        ctx.fillRect(-16, -70, 32, 14);
+        ctx.fillStyle = "rgba(215, 70, 70, 0.7)";
+        ctx.font = "bold 7px monospace";
+        ctx.fillText(stop.label, -9, -60);
+        ctx.restore();
+
+        // Faint eyes peeking from behind
+        ctx.fillStyle = "rgba(220, 65, 65, 0.75)";
+        ctx.fillRect(sx + 14, baseY - 34, 3, 3);
+        ctx.fillRect(sx + 21, baseY - 34, 3, 3);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawBusStopPrompt() {
+    if (state.mode !== GAME_STATE.PLAYING || !state.activeBusStop) return;
+    const stop = state.activeBusStop;
+    const px = stop.x;
+    const py = 426;
+    const text = "[E / SPACE] STOP HERE";
+
+    ctx.save();
+    ctx.font = 'bold 12px "Courier New", monospace';
+    const boxW = ctx.measureText(text).width + 18;
+    const boxH = 24;
+    ctx.fillStyle = "rgba(5, 7, 10, 0.88)";
+    ctx.strokeStyle = "rgba(217, 155, 67, 0.75)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(px - boxW / 2, py - boxH / 2, boxW, boxH);
+    ctx.strokeRect(px - boxW / 2, py - boxH / 2, boxW, boxH);
+
+    ctx.fillStyle = "#f2dfb5";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, px, py + 0.5);
+    ctx.restore();
   }
 
   function getBusLightFactor() {
@@ -1328,10 +1553,12 @@
 
   function render() {
     drawNightOutside();
+    drawBusStops();
     drawRainOverlay();
     drawPlayerBus();
     drawLightingMask();
     drawFogBand(ctx, 2, 0.42);
+    drawBusStopPrompt();
   }
 
   // =========================================================================
