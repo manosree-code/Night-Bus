@@ -125,6 +125,10 @@
     activeBusStop: null,
     stopsCleared: 0,
     score: 0,
+    follower: {
+      distance: 270,
+      warnedClose: false,
+    },
   };
 
   function createBusStop(x) {
@@ -344,6 +348,8 @@
     state.activeBusStop = null;
     state.stopsCleared = 0;
     state.score = 0;
+    state.follower.distance = 270;
+    state.follower.warnedClose = false;
     state.busStops = [
       createBusStop(CONFIG.width + 240),
       createBusStop(CONFIG.width + 1120),
@@ -458,6 +464,8 @@
         state.score += 100;
         state.bus.sanity = Math.min(100, state.bus.sanity + 18);
         state.bus.battery = Math.min(100, state.bus.battery + 25);
+        state.follower.distance = Math.min(310, state.follower.distance + 85);
+        state.follower.warnedClose = false;
         audio.playClick(820);
         showMessage(`Safe stop #${state.stopsCleared}! +100 Score`, 3.4);
         updateHUD();
@@ -670,6 +678,20 @@
       triggerGameOver(
         "LOST IN THE DARK",
         "Driving blind down Route 404 overwhelmed your nerves."
+      );
+    }
+
+    // Mysterious shadow follower creeps closer from behind
+    const speedFactor = moveX > 0 ? 0.35 : moveX < 0 ? 1.65 : 1.0;
+    state.follower.distance -= 4.8 * speedFactor * dt;
+    if (state.follower.distance < 95 && !state.follower.warnedClose) {
+      state.follower.warnedClose = true;
+      showMessage("Something is right behind the bus...", 3.2);
+    }
+    if (state.follower.distance <= 26) {
+      triggerGameOver(
+        "IT CAUGHT UP",
+        "The shadow reached the rear doors and forced them open."
       );
     }
 
@@ -1576,10 +1598,79 @@
     }
   }
 
+  function drawFollower() {
+    const bus = state.bus;
+    const fx = bus.x - state.follower.distance;
+    if (fx < -80) return;
+
+    const fy = bus.y + 2;
+    const lurch = Math.sin(state.time * 5.2) * 3.5;
+    const stride = Math.sin(state.time * 7.5) * 8;
+    const closeness = Math.max(0, Math.min(1, 1 - state.follower.distance / 280));
+
+    ctx.save();
+    ctx.translate(fx, fy);
+
+    // Dark shadow pool beneath creature
+    ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eerie mist aura around the creature
+    const aura = ctx.createRadialGradient(0, -52, 6, 0, -52, 68);
+    aura.addColorStop(0, `rgba(120, 18, 22, ${0.14 + closeness * 0.22})`);
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, -52, 68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gaunt, elongated limbs
+    ctx.strokeStyle = "#050608";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-5, -38 + lurch * 0.3);
+    ctx.lineTo(-7 + stride, 0);
+    ctx.moveTo(5, -38 + lurch * 0.3);
+    ctx.lineTo(7 - stride, 0);
+    ctx.stroke();
+
+    // Hunched torso & tattered silhouette
+    ctx.fillStyle = "#050608";
+    ctx.beginPath();
+    ctx.moveTo(-14, -36 + lurch * 0.5);
+    ctx.quadraticCurveTo(-18, -76 + lurch, 2, -88 + lurch);
+    ctx.quadraticCurveTo(18, -72 + lurch, 14, -34 + lurch * 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Long reaching claw-like arm toward the bus
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(8, -68 + lurch);
+    ctx.quadraticCurveTo(22, -62 + lurch, 30, -52 + lurch);
+    ctx.stroke();
+
+    // Head
+    ctx.beginPath();
+    ctx.arc(4, -95 + lurch, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing pale-crimson eyes staring at the bus
+    ctx.fillStyle = `rgba(255, 110, 110, ${0.75 + closeness * 0.25})`;
+    ctx.fillRect(6, -97 + lurch, 3, 2.5);
+    ctx.fillRect(11, -97 + lurch, 3, 2.5);
+
+    ctx.restore();
+  }
+
   function render() {
     drawNightOutside();
     drawBusStops();
     drawRainOverlay();
+    drawFollower();
     drawPlayerBus();
     drawLightingMask();
     drawFogBand(ctx, 2, 0.42);
