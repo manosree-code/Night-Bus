@@ -1502,6 +1502,24 @@
       lightCtx.fill();
     }
 
+    // Safe bus stops glow warmly through the darkness; dangerous ones only flicker dimly
+    for (const stop of state.busStops) {
+      if (stop.x < -160 || stop.x > CONFIG.width + 160) continue;
+      const radius = stop.isSafe ? 130 : 75;
+      const alpha = stop.isSafe
+        ? 0.72
+        : Math.sin(state.time * 22 + stop.flickerOffset) > 0.3
+          ? 0.35
+          : 0.08;
+      const sg = lightCtx.createRadialGradient(stop.x, 470, 10, stop.x, 470, radius);
+      sg.addColorStop(0, `rgba(0, 0, 0, ${alpha})`);
+      sg.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lightCtx.fillStyle = sg;
+      lightCtx.beginPath();
+      lightCtx.arc(stop.x, 470, radius, 0, Math.PI * 2);
+      lightCtx.fill();
+    }
+
     // Bus rear taillight / brake light glow
     const tailRadius = bus.braking ? 145 : 105;
     const tailLightCut = lightCtx.createRadialGradient(bus.x - 16, by - 22, 10, bus.x - 16, by - 22, tailRadius);
