@@ -66,6 +66,7 @@
 
   const ui = {
     hud: document.getElementById("hud"),
+    hudScore: document.getElementById("hud-score"),
     hudStop: document.getElementById("hud-stop"),
     hudMessage: document.getElementById("hud-message"),
     batteryFill: document.getElementById("battery-fill"),
@@ -123,6 +124,7 @@
     busStops: [],
     activeBusStop: null,
     stopsCleared: 0,
+    score: 0,
   };
 
   function createBusStop(x) {
@@ -341,6 +343,7 @@
     state.bus.sanity = 100;
     state.activeBusStop = null;
     state.stopsCleared = 0;
+    state.score = 0;
     state.busStops = [
       createBusStop(CONFIG.width + 240),
       createBusStop(CONFIG.width + 1120),
@@ -389,6 +392,7 @@
   }
 
   function updateHUD() {
+    ui.hudScore.textContent = String(state.score);
     ui.hudStop.textContent = formatTime(state.routeTimer);
     ui.batteryFill.style.width = `${Math.max(0, Math.min(100, state.bus.battery))}%`;
     ui.sanityFill.style.width = `${Math.max(0, Math.min(100, state.bus.sanity))}%`;
@@ -451,15 +455,18 @@
 
       if (stop.isSafe) {
         state.stopsCleared += 1;
+        state.score += 100;
         state.bus.sanity = Math.min(100, state.bus.sanity + 18);
         state.bus.battery = Math.min(100, state.bus.battery + 25);
         audio.playClick(820);
-        showMessage(`Safe stop #${state.stopsCleared}! Passengers board quietly.`, 3.4);
+        showMessage(`Safe stop #${state.stopsCleared}! +100 Score`, 3.4);
+        updateHUD();
       } else {
-        state.bus.sanity = Math.max(0, state.bus.sanity - 32);
-        state.powerDipDuration = 0.9;
-        audio.playClick(220);
-        showMessage("Wrong stop! Something cold brushed against the doors...", 3.8);
+        audio.playClick(180);
+        triggerGameOver(
+          "WRONG STOP",
+          "Something was waiting in the dark. The doors locked behind it."
+        );
       }
     }
   });
