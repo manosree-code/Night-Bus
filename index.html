@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Night Bus</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="canvas-wrapper">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Night Bus game canvas"></canvas>
+
+      <!-- Subtle atmospheric overlays (non-interactive) -->
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="scanlines" aria-hidden="true"></div>
+
+      <!-- In-game HUD -->
+      <div id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-left">
+          <div class="hud-stat">
+            <span class="hud-label">ROUTE</span>
+            <span id="hud-route" class="hud-value">404</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">NEXT STOP</span>
+            <span id="hud-stop" class="hud-value">02:00</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-message" class="hud-message"></div>
+        </div>
+
+        <div class="hud-right">
+          <div class="hud-meter">
+            <span class="hud-label">BATTERY</span>
+            <div class="meter-track">
+              <div id="battery-fill" class="meter-fill battery"></div>
+            </div>
+          </div>
+          <div class="hud-meter">
+            <span class="hud-label">CALM</span>
+            <div class="meter-track">
+              <div id="sanity-fill" class="meter-fill sanity"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <div id="title-screen" class="overlay">
+        <div class="overlay-card">
+          <div class="route-badge">ROUTE 404 • LAST DEPARTURE</div>
+          <h1 class="game-title">NIGHT BUS</h1>
+          <p class="subtitle">The last bus never stops where you expect.</p>
+          <button id="start-btn" class="btn-primary" type="button">BOARD THE BUS</button>
+          <div class="controls-hint">
+            <span><kbd>W</kbd>/<kbd>S</kbd> Steer</span>
+            <span><kbd>A</kbd>/<kbd>D</kbd> Brake / Boost</span>
+            <span><kbd>F</kbd> Headlights</span>
+            <span><kbd>P</kbd> Pause</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-screen" class="overlay hidden">
+        <div class="overlay-card">
+          <h2 class="overlay-heading">PAUSED</h2>
+          <p class="subtitle">The engine keeps idling in the dark.</p>
+          <div class="button-row">
+            <button id="resume-btn" class="btn-primary" type="button">RESUME</button>
+            <button id="restart-pause-btn" class="btn-secondary" type="button">RESTART</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameover-screen" class="overlay hidden">
+        <div class="overlay-card">
+          <div class="route-badge danger">END OF THE LINE</div>
+          <h2 id="gameover-title" class="overlay-heading">YOU LOST YOUR NERVE</h2>
+          <p id="gameover-reason" class="subtitle">The darkness inside the cabin closed in.</p>
+          <button id="restart-btn" class="btn-primary" type="button">RIDE AGAIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
