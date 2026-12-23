@@ -884,10 +884,16 @@
       }
     }
 
-    // Scrolling dashed center lane lines
-    ctx.fillStyle = "rgba(210, 180, 115, 0.24)";
+    // Scrolling road markings: faded edge lines, dashed center line & cat's-eye reflectors
+    ctx.fillStyle = "rgba(185, 195, 205, 0.14)";
+    ctx.fillRect(0, 529, CONFIG.width, 3);
+    ctx.fillRect(0, 703, CONFIG.width, 3);
+
     for (let x = -state.roadOffset; x < CONFIG.width + 140; x += 140) {
+      ctx.fillStyle = "rgba(210, 180, 115, 0.26)";
       ctx.fillRect(x, 608, 66, 6);
+      ctx.fillStyle = "rgba(255, 218, 138, 0.34)";
+      ctx.fillRect(x + 98, 610, 4, 2);
     }
 
     // Low road-hugging fog behind the bus
