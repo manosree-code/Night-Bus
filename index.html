@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Night Bus</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div id="game-shell">
     <div id="canvas-wrapper">
@@ -34,6 +36,17 @@
 
         <div class="hud-center">
           <div id="hud-message" class="hud-message"></div>
+          <div id="stop-controls" class="stop-controls">
+            <button id="stop-btn" class="btn-stop" type="button" disabled>
+              NO STOP NEARBY
+            </button>
+            <button id="lights-btn" class="btn-stop-secondary" type="button">
+              HEADLIGHTS [F]
+            </button>
+          </div>
+          <div class="hud-instructions">
+            Choose <strong>lit safe stops</strong> (<kbd>E</kbd> / <kbd>Space</kbd> or click <strong>STOP HERE</strong>). Avoid dark/cursed stops!
+          </div>
         </div>
 
         <div class="hud-right">
@@ -95,4 +108,5 @@
 
   <script src="script.js"></script>
 </body>
+
 </html>

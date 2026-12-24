@@ -69,6 +69,8 @@
     hudScore: document.getElementById("hud-score"),
     hudStop: document.getElementById("hud-stop"),
     hudMessage: document.getElementById("hud-message"),
+    stopBtn: document.getElementById("stop-btn"),
+    lightsBtn: document.getElementById("lights-btn"),
     batteryFill: document.getElementById("battery-fill"),
     sanityFill: document.getElementById("sanity-fill"),
     titleScreen: document.getElementById("title-screen"),
@@ -405,6 +407,48 @@
 
     ui.batteryFill.classList.toggle("low", state.bus.battery < 25);
     ui.sanityFill.classList.toggle("low", state.bus.sanity < 30);
+
+    const hasStop = Boolean(state.activeBusStop);
+    ui.stopBtn.disabled = !hasStop;
+    ui.stopBtn.classList.toggle("ready", hasStop);
+    ui.stopBtn.textContent = hasStop ? "STOP HERE [E / SPACE]" : "NO STOP NEARBY";
+    ui.lightsBtn.textContent = state.bus.headlightsOn ? "HEADLIGHTS: ON [F]" : "HEADLIGHTS: OFF [F]";
+  }
+
+  function toggleHeadlights() {
+    if (state.mode !== GAME_STATE.PLAYING) return;
+    if (state.bus.battery > 1 || state.bus.headlightsOn) {
+      state.bus.headlightsOn = !state.bus.headlightsOn;
+      audio.playClick(state.bus.headlightsOn ? 720 : 480);
+      updateHUD();
+    } else {
+      showMessage("The bus headlight battery is drained.", 2.2);
+    }
+  }
+
+  function selectActiveBusStop() {
+    if (state.mode !== GAME_STATE.PLAYING || !state.activeBusStop) return;
+    const stop = state.activeBusStop;
+    stop.handled = true;
+    state.activeBusStop = null;
+
+    if (stop.isSafe) {
+      state.stopsCleared += 1;
+      state.score += 100;
+      state.bus.sanity = Math.min(100, state.bus.sanity + 18);
+      state.bus.battery = Math.min(100, state.bus.battery + 25);
+      state.follower.distance = Math.min(310, state.follower.distance + 85);
+      state.follower.warnedClose = false;
+      audio.playClick(820);
+      showMessage(`Safe stop #${state.stopsCleared}! +100 Score`, 3.4);
+      updateHUD();
+    } else {
+      audio.playClick(180);
+      triggerGameOver(
+        "WRONG STOP",
+        "Something was waiting in the dark. The doors locked behind it."
+      );
+    }
   }
 
   // =========================================================================
@@ -446,36 +490,11 @@
     if (state.mode !== GAME_STATE.PLAYING) return;
 
     if (code === "KeyF" || code === "KeyH") {
-      if (state.bus.battery > 1 || state.bus.headlightsOn) {
-        state.bus.headlightsOn = !state.bus.headlightsOn;
-        audio.playClick(state.bus.headlightsOn ? 720 : 480);
-      } else {
-        showMessage("The bus headlight battery is drained.", 2.2);
-      }
+      toggleHeadlights();
     }
 
-    if ((code === "KeyE" || code === "Space") && state.activeBusStop) {
-      const stop = state.activeBusStop;
-      stop.handled = true;
-      state.activeBusStop = null;
-
-      if (stop.isSafe) {
-        state.stopsCleared += 1;
-        state.score += 100;
-        state.bus.sanity = Math.min(100, state.bus.sanity + 18);
-        state.bus.battery = Math.min(100, state.bus.battery + 25);
-        state.follower.distance = Math.min(310, state.follower.distance + 85);
-        state.follower.warnedClose = false;
-        audio.playClick(820);
-        showMessage(`Safe stop #${state.stopsCleared}! +100 Score`, 3.4);
-        updateHUD();
-      } else {
-        audio.playClick(180);
-        triggerGameOver(
-          "WRONG STOP",
-          "Something was waiting in the dark. The doors locked behind it."
-        );
-      }
+    if (code === "KeyE" || code === "Space") {
+      selectActiveBusStop();
     }
   });
 
@@ -487,6 +506,8 @@
   ui.resumeBtn.addEventListener("click", () => setMode(GAME_STATE.PLAYING));
   ui.restartPauseBtn.addEventListener("click", startGame);
   ui.restartBtn.addEventListener("click", startGame);
+  ui.stopBtn.addEventListener("click", selectActiveBusStop);
+  ui.lightsBtn.addEventListener("click", toggleHeadlights);
 
   // =========================================================================
   // 7. UPDATE LOOP
