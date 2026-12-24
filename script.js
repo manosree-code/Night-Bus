@@ -76,6 +76,8 @@
     hudMessage: document.getElementById("hud-message"),
     stopBtn: document.getElementById("stop-btn"),
     lightsBtn: document.getElementById("lights-btn"),
+    muteBtn: document.getElementById("mute-btn"),
+    volumeSlider: document.getElementById("volume-slider"),
     batteryFill: document.getElementById("battery-fill"),
     sanityFill: document.getElementById("sanity-fill"),
     titleScreen: document.getElementById("title-screen"),
@@ -264,7 +266,11 @@
   const audio = {
     ctx: null,
     masterGain: null,
+    engineOsc: null,
     initialized: false,
+    muted: false,
+    userMuted: false,
+    volume: 0.5,
 
     unlock() {
       if (this.initialized) {
@@ -280,7 +286,7 @@
       try {
         this.ctx = new AudioCtx();
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = 0.08;
+        this.masterGain.gain.value = this.volume * 0.16;
         this.masterGain.connect(this.ctx.destination);
 
         // Low idling bus engine rumble
@@ -293,19 +299,48 @@
         osc.frequency.value = 46;
         sub.type = "sine";
         sub.frequency.value = 31;
+        this.engineOsc = osc;
 
         engineFilter.type = "lowpass";
         engineFilter.frequency.value = 120;
-
         engineGain.gain.value = 0.55;
 
         osc.connect(engineFilter);
         sub.connect(engineFilter);
         engineFilter.connect(engineGain);
         engineGain.connect(this.masterGain);
-
         osc.start();
         sub.start();
+
+        // Atmospheric horror background drone (slow eerie minor interval)
+        const drone1 = this.ctx.createOscillator();
+        const drone2 = this.ctx.createOscillator();
+        const droneFilter = this.ctx.createBiquadFilter();
+        const droneGain = this.ctx.createGain();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+
+        drone1.type = "sine";
+        drone1.frequency.value = 55; // A1
+        drone2.type = "triangle";
+        drone2.frequency.value = 65.4; // C2 (minor third)
+        droneFilter.type = "lowpass";
+        droneFilter.frequency.value = 180;
+        droneGain.gain.value = 0.24;
+
+        lfo.type = "sine";
+        lfo.frequency.value = 0.14;
+        lfoGain.gain.value = 0.1;
+        lfo.connect(lfoGain);
+        lfoGain.connect(droneGain.gain);
+
+        drone1.connect(droneFilter);
+        drone2.connect(droneFilter);
+        droneFilter.connect(droneGain);
+        droneGain.connect(this.masterGain);
+        drone1.start();
+        drone2.start();
+        lfo.start();
 
         // Soft filtered rain hiss
         const bufferSize = this.ctx.sampleRate * 2;
@@ -325,16 +360,101 @@
         rainFilter.Q.value = 0.7;
 
         const rainGain = this.ctx.createGain();
-        rainGain.gain.value = 0.22;
+        rainGain.gain.value = 0.2;
 
         rainSource.connect(rainFilter);
         rainFilter.connect(rainGain);
         rainGain.connect(this.masterGain);
         rainSource.start();
 
+        // Low howling wind ambiance
+        const windSource = this.ctx.createBufferSource();
+        windSource.buffer = noiseBuffer;
+        windSource.loop = true;
+
+        const windFilter = this.ctx.createBiquadFilter();
+        windFilter.type = "bandpass";
+        windFilter.frequency.value = 340;
+        windFilter.Q.value = 2.4;
+
+        const windGain = this.ctx.createGain();
+        windGain.gain.value = 0.18;
+
+        windSource.connect(windFilter);
+        windFilter.connect(windGain);
+        windGain.connect(this.masterGain);
+        windSource.start();
+
         this.initialized = true;
+        this.applyGain();
       } catch {
         // Ignore audio initialization errors if blocked by browser policy
+      }
+    },
+
+    applyGain() {
+      if (!this.masterGain || !this.ctx) return;
+      const target = this.muted || this.userMuted ? 0 : this.volume * 0.16;
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
+    },
+
+    setVolume(v) {
+      this.volume = Math.max(0, Math.min(1, v));
+      this.applyGain();
+    },
+
+    toggleMute() {
+      this.userMuted = !this.userMuted;
+      this.applyGain();
+      if (ui.muteBtn) {
+        ui.muteBtn.textContent = this.userMuted ? "SFX: OFF" : "SFX: ON";
+      }
+    },
+
+    updateEngineSpeed(speedRatio) {
+      if (!this.engineOsc || !this.ctx) return;
+      const freq = 40 + Math.min(2.2, speedRatio) * 14;
+      this.engineOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.12);
+    },
+
+    playFootstep() {
+      if (!this.ctx || !this.masterGain || this.muted || this.userMuted) return;
+      try {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(110 + Math.random() * 25, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(38, this.ctx.currentTime + 0.09);
+        gain.gain.setValueAtTime(0.45, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.11);
+      } catch {
+        // No-op
+      }
+    },
+
+    playWarning() {
+      if (!this.ctx || !this.masterGain || this.muted || this.userMuted) return;
+      try {
+        const now = this.ctx.currentTime;
+        for (const offset of [0, 0.18]) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(220, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(140, now + offset + 0.14);
+          gain.gain.setValueAtTime(0.32, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.15);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.16);
+        }
+      } catch {
+        // No-op
       }
     },
 
@@ -358,8 +478,8 @@
     },
 
     setMuted(muted) {
-      if (!this.masterGain || !this.ctx) return;
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.08, this.ctx.currentTime, 0.08);
+      this.muted = muted;
+      this.applyGain();
     },
   };
 
@@ -591,6 +711,18 @@
   ui.restartBtn.addEventListener("click", startGame);
   ui.stopBtn.addEventListener("click", selectActiveBusStop);
   ui.lightsBtn.addEventListener("click", toggleHeadlights);
+  if (ui.muteBtn) {
+    ui.muteBtn.addEventListener("click", () => {
+      audio.unlock();
+      audio.toggleMute();
+    });
+  }
+  if (ui.volumeSlider) {
+    ui.volumeSlider.addEventListener("input", (e) => {
+      audio.unlock();
+      audio.setVolume(parseFloat(e.target.value));
+    });
+  }
 
   // =========================================================================
   // 7. UPDATE LOOP
