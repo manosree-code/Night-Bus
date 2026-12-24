@@ -731,6 +731,7 @@
     const levelMult = state.level >= 2 ? CONFIG.level2SpeedMultiplier : 1.0;
     const speedRatio = (state.bus.speed / CONFIG.bus.roadSpeed) * levelMult;
     state.roadOffset = (state.roadOffset + state.bus.speed * levelMult * dt) % 140;
+    audio.updateEngineSpeed(speedRatio);
     state.busBounce =
       Math.sin(state.time * (8.5 + speedRatio * 2.5)) * 1.15 +
       Math.sin(state.time * 23.0) * 0.45;
@@ -1011,7 +1012,11 @@
       state.follower.distance -= pursuitRate * speedFactor * dt;
       if (state.follower.distance < 95 && !state.follower.warnedClose) {
         state.follower.warnedClose = true;
+        audio.playWarning();
         showMessage("Something is right behind the bus...", 3.2);
+      }
+      if (state.follower.distance < 150 && Math.random() < dt * 2.2) {
+        audio.playFootstep();
       }
       if (state.follower.distance <= 26) {
         triggerGameOver(
