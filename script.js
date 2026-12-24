@@ -37,6 +37,8 @@
 
     // Route & atmosphere
     routeDurationSec: 120,
+    level2StopTimer: 18,
+    level2SpeedMultiplier: 1.38,
     streetlightInterval: 980,
     rainCount: 165,
     treeCount: 44,
@@ -129,6 +131,8 @@
     score: 0,
     level: 1,
     trainingSafeCount: 0,
+    obstacles: [],
+    obstacleTimer: 1.8,
     follower: {
       distance: 270,
       warnedClose: false,
@@ -386,6 +390,8 @@
     state.score = 0;
     state.level = 1;
     state.trainingSafeCount = 0;
+    state.obstacles = [];
+    state.obstacleTimer = 1.8;
     state.follower.distance = 270;
     state.follower.warnedClose = false;
     state.busStops = createTrainingStops();
@@ -478,16 +484,20 @@
         state.trainingSafeCount += 1;
         if (state.trainingSafeCount >= 2) {
           state.level = 2;
+          state.routeTimer = CONFIG.level2StopTimer;
+          state.obstacles = [];
+          state.obstacleTimer = 1.4;
           state.busStops = [
             createBusStop(CONFIG.width + 240),
             createBusStop(CONFIG.width + 1120),
           ];
-          showMessage("Training Complete! +100 Score • Now entering Route 404!", 4.2);
+          showMessage("LEVEL 2! Faster road, obstacles & limited time to pick safe stops!", 4.4);
         } else {
           showMessage("Good choice! Lit stops are SAFE (+100). Find the other safe stop!", 3.8);
         }
       } else {
-        showMessage(`Safe stop #${state.stopsCleared}! +100 Score`, 3.4);
+        state.routeTimer = CONFIG.level2StopTimer;
+        showMessage(`Safe stop #${state.stopsCleared}! +100 Score • Timer reset!`, 3.4);
       }
       updateHUD();
     } else if (state.level === 1) {
@@ -565,8 +575,9 @@
   // 7. UPDATE LOOP
   // =========================================================================
   function updateEnvironment(dt) {
-    const speedRatio = state.bus.speed / CONFIG.bus.roadSpeed;
-    state.roadOffset = (state.roadOffset + state.bus.speed * dt) % 140;
+    const levelMult = state.level >= 2 ? CONFIG.level2SpeedMultiplier : 1.0;
+    const speedRatio = (state.bus.speed / CONFIG.bus.roadSpeed) * levelMult;
+    state.roadOffset = (state.roadOffset + state.bus.speed * levelMult * dt) % 140;
     state.busBounce =
       Math.sin(state.time * (8.5 + speedRatio * 2.5)) * 1.15 +
       Math.sin(state.time * 23.0) * 0.45;
@@ -734,13 +745,76 @@
       }
     }
 
+    // Timed status message
+    if (state.messageTimer > 0) {
+      state.messageTimer -= dt;
+      if (state.messageTimer <= 0) {
+        ui.hudMessage.classList.remove("visible");
+      }
+    }
+
     // In Level 1 training, there is no time pressure, sanity drain, or follower threat
     if (state.level !== 1) {
-      // Countdown timer toward the next stop
+      // Countdown timer: limited time to choose a safe stop in Level 2
       state.routeTimer = Math.max(0, state.routeTimer - dt);
       if (state.routeTimer === 0) {
-        showMessage("The brakes hiss... but the bus stop is empty.", 4.5);
-        state.routeTimer = CONFIG.routeDurationSec;
+        triggerGameOver(
+          "TIME RAN OUT",
+          "You hesitated too long on Route 404. The night closed in."
+        );
+        return;
+      }
+
+      // Moving road obstacles in Level 2
+      state.obstacleTimer -= dt;
+      if (state.obstacleTimer <= 0) {
+        const types = ["barricade", "log", "cone"];
+        const type = types[Math.floor(Math.random() * types.length)];
+        const laneY = CONFIG.bus.minY + 12 + Math.random() * (CONFIG.bus.maxY - CONFIG.bus.minY - 24);
+        state.obstacles.push({
+          x: CONFIG.width + 80,
+          y: laneY,
+          baseY: laneY,
+          type,
+          w: type === "log" ? 56 : type === "barricade" ? 42 : 24,
+          h: type === "log" ? 18 : type === "barricade" ? 26 : 24,
+          swayPhase: Math.random() * Math.PI * 2,
+          swayAmp: type === "barricade" ? 24 : 0,
+          hit: false,
+        });
+        state.obstacleTimer = 1.65 + Math.random() * 1.45;
+      }
+
+      const busLeft = bus.x + 22;
+      const busRight = bus.x + CONFIG.bus.width - 18;
+      const busY = bus.y;
+      for (let i = state.obstacles.length - 1; i >= 0; i--) {
+        const ob = state.obstacles[i];
+        ob.x -= bus.speed * CONFIG.level2SpeedMultiplier * 1.05 * dt;
+        if (ob.swayAmp > 0) {
+          ob.y = Math.max(
+            CONFIG.bus.minY,
+            Math.min(CONFIG.bus.maxY, ob.baseY + Math.sin(state.time * 2.4 + ob.swayPhase) * ob.swayAmp)
+          );
+        }
+
+        if (
+          !ob.hit &&
+          ob.x + ob.w * 0.5 > busLeft &&
+          ob.x - ob.w * 0.5 < busRight &&
+          Math.abs(ob.y - busY) < 28
+        ) {
+          ob.hit = true;
+          bus.sanity = Math.max(0, bus.sanity - 18);
+          state.follower.distance = Math.max(30, state.follower.distance - 28);
+          state.powerDipDuration = 0.45;
+          audio.playClick(200);
+          showMessage("IMPACT! Steer with W/S to dodge road obstacles!", 2.4);
+        }
+
+        if (ob.x < -100) {
+          state.obstacles.splice(i, 1);
+        }
       }
 
       // Sanity (calm) responds to driving in the dark without headlights
@@ -1767,9 +1841,57 @@
     ctx.restore();
   }
 
+  function drawObstacles() {
+    if (state.level < 2) return;
+    for (const ob of state.obstacles) {
+      ctx.save();
+      ctx.translate(ob.x, ob.y);
+
+      // Ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(0, 6, ob.w * 0.55, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (ob.type === "barricade") {
+        ctx.fillStyle = "#2b2f36";
+        ctx.fillRect(-18, -22, 4, 24);
+        ctx.fillRect(14, -22, 4, 24);
+        ctx.fillStyle = "#d99b43";
+        ctx.fillRect(-22, -20, 44, 10);
+        ctx.fillStyle = "#14161a";
+        ctx.fillRect(-12, -20, 8, 10);
+        ctx.fillRect(4, -20, 8, 10);
+      } else if (ob.type === "log") {
+        ctx.fillStyle = "#3a2920";
+        ctx.beginPath();
+        ctx.roundRect(-28, -10, 56, 16, 6);
+        ctx.fill();
+        ctx.fillStyle = "#5c4233";
+        ctx.beginPath();
+        ctx.arc(24, -2, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Hazard cone
+        ctx.fillStyle = "#c94c24";
+        ctx.beginPath();
+        ctx.moveTo(-11, 2);
+        ctx.lineTo(0, -22);
+        ctx.lineTo(11, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#f2e5c9";
+        ctx.fillRect(-6, -10, 12, 4);
+      }
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     drawNightOutside();
     drawBusStops();
+    drawObstacles();
     drawRainOverlay();
     drawFollower();
     drawPlayerBus();
