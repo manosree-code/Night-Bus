@@ -445,6 +445,7 @@
     ui.hudLevel.textContent = String(state.level);
     ui.hudScore.textContent = String(state.score);
     ui.hudStop.textContent = state.level === 1 ? "TRAIN" : formatTime(state.routeTimer);
+    ui.hudStop.style.color = state.level >= 2 && state.routeTimer < 5 ? "#e06565" : "";
     ui.hudSafeStops.textContent =
       state.level === 1 ? `${state.trainingSafeCount}/2` : String(state.stopsCleared);
 
