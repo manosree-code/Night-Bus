@@ -524,7 +524,7 @@
     state.follower.warnedClose = false;
     state.busStops = createTrainingStops();
 
-    showMessage("LEVEL 1 TRAINING: No time limit! Pick the lit SAFE stops.", 4.5);
+    showMessage("LEVEL 1 TRAINING: Something follows behind... pick the 2 SAFE stops. No time limit!", 4.8);
     updateHUD();
   }
 
@@ -636,6 +636,7 @@
         state.trainingSafeCount += 1;
         if (state.trainingSafeCount >= 2) {
           state.level = 2;
+          state.bus.x = CONFIG.bus.startX;
           state.routeTimer = CONFIG.level2StopTimer;
           state.follower.distance = 190;
           state.follower.warnedClose = false;
@@ -878,7 +879,8 @@
     bus.vx = moveX * CONFIG.bus.moveXSpeed;
     bus.vy = moveY * CONFIG.bus.steerSpeed;
 
-    bus.x = Math.max(CONFIG.bus.minX, Math.min(CONFIG.bus.maxX, bus.x + bus.vx * dt));
+    const maxBusX = state.level === 1 ? 920 : CONFIG.bus.maxX;
+    bus.x = Math.max(CONFIG.bus.minX, Math.min(maxBusX, bus.x + bus.vx * dt));
     bus.y = Math.max(CONFIG.bus.minY, Math.min(CONFIG.bus.maxY, bus.y + bus.vy * dt));
 
     // Subtle suspension pitch when steering or accelerating/braking
@@ -1970,9 +1972,9 @@
   }
 
   function drawFollower() {
-    if (state.level === 1) return;
     const bus = state.bus;
-    const fx = bus.x - state.follower.distance;
+    const dist = state.level === 1 ? 195 + Math.sin(state.time * 0.9) * 14 : state.follower.distance;
+    const fx = bus.x - dist;
     if (fx < -80) return;
 
     const fy = bus.y + 2;
