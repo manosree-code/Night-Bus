@@ -52,6 +52,7 @@
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
     GAMEOVER: "GAMEOVER",
+    VICTORY: "VICTORY",
   };
 
   // =========================================================================
@@ -85,6 +86,9 @@
     gameoverScreen: document.getElementById("gameover-screen"),
     gameoverTitle: document.getElementById("gameover-title"),
     gameoverReason: document.getElementById("gameover-reason"),
+    victoryScreen: document.getElementById("victory-screen"),
+    victoryScore: document.getElementById("victory-score"),
+    victoryRestartBtn: document.getElementById("victory-restart-btn"),
     startBtn: document.getElementById("start-btn"),
     resumeBtn: document.getElementById("resume-btn"),
     restartPauseBtn: document.getElementById("restart-pause-btn"),
@@ -529,6 +533,7 @@
     ui.titleScreen.classList.toggle("hidden", nextMode !== GAME_STATE.TITLE);
     ui.pauseScreen.classList.toggle("hidden", nextMode !== GAME_STATE.PAUSED);
     ui.gameoverScreen.classList.toggle("hidden", nextMode !== GAME_STATE.GAMEOVER);
+    ui.victoryScreen.classList.toggle("hidden", nextMode !== GAME_STATE.VICTORY);
     ui.hud.classList.toggle("hidden", nextMode === GAME_STATE.TITLE);
 
     audio.setMuted(nextMode === GAME_STATE.PAUSED || nextMode === GAME_STATE.TITLE);
@@ -552,6 +557,12 @@
     ui.gameoverTitle.textContent = title;
     ui.gameoverReason.textContent = reason;
     setMode(GAME_STATE.GAMEOVER);
+  }
+
+  function triggerVictory() {
+    ui.victoryScore.textContent = String(state.score);
+    audio.playClick(920);
+    setMode(GAME_STATE.VICTORY);
   }
 
   function formatTime(totalSeconds) {
@@ -635,6 +646,10 @@
         } else {
           showMessage("Good choice! Lit stops are SAFE (+100). Find the other safe stop!", 3.8);
         }
+      } else if (state.stopsCleared >= 5) {
+        updateHUD();
+        triggerVictory();
+        return;
       } else {
         const nextTimer = Math.max(7, CONFIG.level2StopTimer - Math.floor((state.stopsCleared - 2) * 0.6));
         state.routeTimer = nextTimer;
@@ -709,6 +724,9 @@
   ui.resumeBtn.addEventListener("click", () => setMode(GAME_STATE.PLAYING));
   ui.restartPauseBtn.addEventListener("click", startGame);
   ui.restartBtn.addEventListener("click", startGame);
+  if (ui.victoryRestartBtn) {
+    ui.victoryRestartBtn.addEventListener("click", startGame);
+  }
   ui.stopBtn.addEventListener("click", selectActiveBusStop);
   ui.lightsBtn.addEventListener("click", toggleHeadlights);
   if (ui.muteBtn) {
