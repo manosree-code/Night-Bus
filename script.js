@@ -68,8 +68,11 @@
 
   const ui = {
     hud: document.getElementById("hud"),
+    hudLevel: document.getElementById("hud-level"),
     hudScore: document.getElementById("hud-score"),
     hudStop: document.getElementById("hud-stop"),
+    hudSafeStops: document.getElementById("hud-safe-stops"),
+    hudStatus: document.getElementById("hud-status"),
     hudMessage: document.getElementById("hud-message"),
     stopBtn: document.getElementById("stop-btn"),
     lightsBtn: document.getElementById("lights-btn"),
@@ -439,8 +442,22 @@
   }
 
   function updateHUD() {
+    ui.hudLevel.textContent = String(state.level);
     ui.hudScore.textContent = String(state.score);
     ui.hudStop.textContent = state.level === 1 ? "TRAIN" : formatTime(state.routeTimer);
+    ui.hudSafeStops.textContent =
+      state.level === 1 ? `${state.trainingSafeCount}/2` : String(state.stopsCleared);
+
+    let statusText = "ON ROUTE";
+    if (state.mode === GAME_STATE.PAUSED) statusText = "PAUSED";
+    else if (state.mode === GAME_STATE.GAMEOVER) statusText = "GAME OVER";
+    else if (state.level === 1) statusText = "TRAINING";
+    else if (state.follower.distance < 95 || state.bus.sanity < 30 || state.routeTimer < 5) {
+      statusText = "DANGER";
+    }
+    ui.hudStatus.textContent = statusText;
+    ui.hudStatus.style.color = statusText === "DANGER" || statusText === "GAME OVER" ? "#e06565" : "";
+
     ui.batteryFill.style.width = `${Math.max(0, Math.min(100, state.bus.battery))}%`;
     ui.sanityFill.style.width = `${Math.max(0, Math.min(100, state.bus.sanity))}%`;
 
