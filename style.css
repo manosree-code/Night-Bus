@@ -247,6 +247,42 @@ body {
   color: var(--text-main);
 }
 
+.hud-audio {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: rgba(6, 8, 12, 0.62);
+  border: 1px solid var(--border-subtle);
+  padding: 6px 10px;
+  border-radius: 2px;
+  backdrop-filter: blur(2px);
+}
+
+.btn-mute {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 0.14em;
+  color: var(--accent-amber);
+  background: transparent;
+  border: 1px solid rgba(217, 155, 67, 0.35);
+  border-radius: 2px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.btn-mute:hover {
+  background: rgba(217, 155, 67, 0.14);
+}
+
+.volume-slider {
+  width: 86px;
+  height: 4px;
+  accent-color: var(--accent-amber);
+  cursor: pointer;
+}
+
 /* Overlays */
 .overlay {
   position: absolute;
