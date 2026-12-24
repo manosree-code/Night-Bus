@@ -37,8 +37,8 @@
 
     // Route & atmosphere
     routeDurationSec: 120,
-    level2StopTimer: 18,
-    level2SpeedMultiplier: 1.38,
+    level2StopTimer: 12,
+    level2SpeedMultiplier: 1.55,
     streetlightInterval: 980,
     rainCount: 165,
     treeCount: 44,
@@ -485,19 +485,22 @@
         if (state.trainingSafeCount >= 2) {
           state.level = 2;
           state.routeTimer = CONFIG.level2StopTimer;
+          state.follower.distance = 190;
+          state.follower.warnedClose = false;
           state.obstacles = [];
-          state.obstacleTimer = 1.4;
+          state.obstacleTimer = 1.1;
           state.busStops = [
             createBusStop(CONFIG.width + 240),
             createBusStop(CONFIG.width + 1120),
           ];
-          showMessage("LEVEL 2! Faster road, obstacles & limited time to pick safe stops!", 4.4);
+          showMessage("LEVEL 2! Faster obstacles, 12s timer & the follower is closer!", 4.4);
         } else {
           showMessage("Good choice! Lit stops are SAFE (+100). Find the other safe stop!", 3.8);
         }
       } else {
-        state.routeTimer = CONFIG.level2StopTimer;
-        showMessage(`Safe stop #${state.stopsCleared}! +100 Score • Timer reset!`, 3.4);
+        const nextTimer = Math.max(7, CONFIG.level2StopTimer - Math.floor((state.stopsCleared - 2) * 0.6));
+        state.routeTimer = nextTimer;
+        showMessage(`Safe stop #${state.stopsCleared}! +100 Score • ${nextTimer}s left!`, 3.4);
       }
       updateHUD();
     } else if (state.level === 1) {
@@ -852,9 +855,10 @@
         );
       }
 
-      // Mysterious shadow follower creeps closer from behind
-      const speedFactor = moveX > 0 ? 0.35 : moveX < 0 ? 1.65 : 1.0;
-      state.follower.distance -= 4.8 * speedFactor * dt;
+      // Mysterious shadow follower creeps closer faster in Level 2
+      const speedFactor = moveX > 0 ? 0.45 : moveX < 0 ? 1.85 : 1.0;
+      const pursuitRate = 7.2 + Math.min(4.0, Math.max(0, state.stopsCleared - 2) * 0.45);
+      state.follower.distance -= pursuitRate * speedFactor * dt;
       if (state.follower.distance < 95 && !state.follower.warnedClose) {
         state.follower.warnedClose = true;
         showMessage("Something is right behind the bus...", 3.2);
