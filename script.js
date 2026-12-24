@@ -127,11 +127,45 @@
     activeBusStop: null,
     stopsCleared: 0,
     score: 0,
+    level: 1,
+    trainingSafeCount: 0,
     follower: {
       distance: 270,
       warnedClose: false,
     },
   };
+
+  function createTrainingStops() {
+    return [
+      {
+        x: 610,
+        kind: "shelter",
+        isSafe: true,
+        label: "404",
+        hint: "SAFE: Warm Light",
+        handled: false,
+        flickerOffset: 0.5,
+      },
+      {
+        x: 870,
+        kind: "broken",
+        isSafe: false,
+        label: "NO STOP",
+        hint: "DANGER: Red Flicker",
+        handled: false,
+        flickerOffset: 1.9,
+      },
+      {
+        x: 1120,
+        kind: "lantern",
+        isSafe: true,
+        label: "BUS STOP",
+        hint: "SAFE: Lit Lantern",
+        handled: false,
+        flickerOffset: 3.1,
+      },
+    ];
+  }
 
   function createBusStop(x) {
     const variants = [
@@ -350,14 +384,13 @@
     state.activeBusStop = null;
     state.stopsCleared = 0;
     state.score = 0;
+    state.level = 1;
+    state.trainingSafeCount = 0;
     state.follower.distance = 270;
     state.follower.warnedClose = false;
-    state.busStops = [
-      createBusStop(CONFIG.width + 240),
-      createBusStop(CONFIG.width + 1120),
-    ];
+    state.busStops = createTrainingStops();
 
-    showMessage("Watch the roadside. Press [E] or [Space] at safe bus stops.", 4.0);
+    showMessage("LEVEL 1 TRAINING: No time limit! Pick the lit SAFE stops.", 4.5);
     updateHUD();
   }
 
@@ -401,7 +434,7 @@
 
   function updateHUD() {
     ui.hudScore.textContent = String(state.score);
-    ui.hudStop.textContent = formatTime(state.routeTimer);
+    ui.hudStop.textContent = state.level === 1 ? "TRAIN" : formatTime(state.routeTimer);
     ui.batteryFill.style.width = `${Math.max(0, Math.min(100, state.bus.battery))}%`;
     ui.sanityFill.style.width = `${Math.max(0, Math.min(100, state.bus.sanity))}%`;
 
@@ -440,8 +473,27 @@
       state.follower.distance = Math.min(310, state.follower.distance + 85);
       state.follower.warnedClose = false;
       audio.playClick(820);
-      showMessage(`Safe stop #${state.stopsCleared}! +100 Score`, 3.4);
+
+      if (state.level === 1) {
+        state.trainingSafeCount += 1;
+        if (state.trainingSafeCount >= 2) {
+          state.level = 2;
+          state.busStops = [
+            createBusStop(CONFIG.width + 240),
+            createBusStop(CONFIG.width + 1120),
+          ];
+          showMessage("Training Complete! +100 Score • Now entering Route 404!", 4.2);
+        } else {
+          showMessage("Good choice! Lit stops are SAFE (+100). Find the other safe stop!", 3.8);
+        }
+      } else {
+        showMessage(`Safe stop #${state.stopsCleared}! +100 Score`, 3.4);
+      }
       updateHUD();
+    } else if (state.level === 1) {
+      stop.handled = false;
+      audio.playClick(240);
+      showMessage("CAREFUL! Dark/red flickering stops are DANGEROUS. Choose a lit stop!", 3.8);
     } else {
       audio.playClick(180);
       triggerGameOver(
@@ -571,16 +623,18 @@
       }
     }
 
-    // Bus stops along the roadside
-    for (let i = 0; i < state.busStops.length; i++) {
-      const stop = state.busStops[i];
-      stop.x -= state.bus.speed * 0.96 * dt;
-      if (stop.x < -220) {
-        if (state.mode === GAME_STATE.PLAYING && stop.isSafe && !stop.handled) {
-          state.bus.sanity = Math.max(0, state.bus.sanity - 8);
-          showMessage("You drove past a safe bus stop...", 2.4);
+    // Bus stops along the roadside (stationary in Level 1 training so all 3 stay visible)
+    if (state.level !== 1) {
+      for (let i = 0; i < state.busStops.length; i++) {
+        const stop = state.busStops[i];
+        stop.x -= state.bus.speed * 0.96 * dt;
+        if (stop.x < -220) {
+          if (state.mode === GAME_STATE.PLAYING && stop.isSafe && !stop.handled) {
+            state.bus.sanity = Math.max(0, state.bus.sanity - 8);
+            showMessage("You drove past a safe bus stop...", 2.4);
+          }
+          state.busStops[i] = createBusStop(CONFIG.width + 420 + Math.random() * 460);
         }
-        state.busStops[i] = createBusStop(CONFIG.width + 420 + Math.random() * 460);
       }
     }
 
@@ -680,40 +734,46 @@
       }
     }
 
-    // Countdown timer toward the next stop
-    state.routeTimer = Math.max(0, state.routeTimer - dt);
-    if (state.routeTimer === 0) {
-      showMessage("The brakes hiss... but the bus stop is empty.", 4.5);
-      state.routeTimer = CONFIG.routeDurationSec;
-    }
-
-    // Timed status message
-    if (state.messageTimer > 0) {
-      state.messageTimer -= dt;
-      if (state.messageTimer <= 0) {
-        ui.hudMessage.classList.remove("visible");
+    // In Level 1 training, there is no time pressure, sanity drain, or follower threat
+    if (state.level !== 1) {
+      // Countdown timer toward the next stop
+      state.routeTimer = Math.max(0, state.routeTimer - dt);
+      if (state.routeTimer === 0) {
+        showMessage("The brakes hiss... but the bus stop is empty.", 4.5);
+        state.routeTimer = CONFIG.routeDurationSec;
       }
-    }
 
-    if (bus.sanity <= 0) {
-      triggerGameOver(
-        "LOST IN THE DARK",
-        "Driving blind down Route 404 overwhelmed your nerves."
-      );
-    }
+      // Sanity (calm) responds to driving in the dark without headlights
+      const inPowerDip = state.powerDipDuration > 0;
+      if (!bus.headlightsOn && inPowerDip) {
+        bus.sanity -= CONFIG.bus.sanityDrainInDark * 1.8 * dt;
+      } else if (!bus.headlightsOn) {
+        bus.sanity -= CONFIG.bus.sanityDrainInDark * dt;
+      } else {
+        bus.sanity += CONFIG.bus.sanityRecoverInLight * dt;
+      }
+      bus.sanity = Math.max(0, Math.min(100, bus.sanity));
 
-    // Mysterious shadow follower creeps closer from behind
-    const speedFactor = moveX > 0 ? 0.35 : moveX < 0 ? 1.65 : 1.0;
-    state.follower.distance -= 4.8 * speedFactor * dt;
-    if (state.follower.distance < 95 && !state.follower.warnedClose) {
-      state.follower.warnedClose = true;
-      showMessage("Something is right behind the bus...", 3.2);
-    }
-    if (state.follower.distance <= 26) {
-      triggerGameOver(
-        "IT CAUGHT UP",
-        "The shadow reached the rear doors and forced them open."
-      );
+      if (bus.sanity <= 0) {
+        triggerGameOver(
+          "LOST IN THE DARK",
+          "Driving blind down Route 404 overwhelmed your nerves."
+        );
+      }
+
+      // Mysterious shadow follower creeps closer from behind
+      const speedFactor = moveX > 0 ? 0.35 : moveX < 0 ? 1.65 : 1.0;
+      state.follower.distance -= 4.8 * speedFactor * dt;
+      if (state.follower.distance < 95 && !state.follower.warnedClose) {
+        state.follower.warnedClose = true;
+        showMessage("Something is right behind the bus...", 3.2);
+      }
+      if (state.follower.distance <= 26) {
+        triggerGameOver(
+          "IT CAUGHT UP",
+          "The shadow reached the rear doors and forced them open."
+        );
+      }
     }
 
     updateHUD();
@@ -1147,6 +1207,25 @@
         ctx.fillRect(sx + 14, baseY - 34, 3, 3);
         ctx.fillRect(sx + 21, baseY - 34, 3, 3);
       }
+
+      // Level 1 training label teaching players how to identify safe vs dangerous stops
+      if (state.level === 1 && stop.hint) {
+        const badgeText = stop.handled ? "SAFE (DONE)" : stop.hint;
+        ctx.font = 'bold 10px "Courier New", monospace';
+        const bw = ctx.measureText(badgeText).width + 12;
+        const bh = 18;
+        const by = baseY - 96;
+        ctx.fillStyle = stop.isSafe ? "rgba(38, 62, 46, 0.9)" : "rgba(72, 24, 24, 0.9)";
+        ctx.strokeStyle = stop.isSafe ? "#7bc48a" : "#e06565";
+        ctx.lineWidth = 1;
+        ctx.fillRect(sx - bw / 2, by - bh / 2, bw, bh);
+        ctx.strokeRect(sx - bw / 2, by - bh / 2, bw, bh);
+        ctx.fillStyle = "#f2f4f7";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeText, sx, by + 0.5);
+      }
+
       ctx.restore();
     }
   }
@@ -1620,6 +1699,7 @@
   }
 
   function drawFollower() {
+    if (state.level === 1) return;
     const bus = state.bus;
     const fx = bus.x - state.follower.distance;
     if (fx < -80) return;
