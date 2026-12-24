@@ -86,6 +86,7 @@
     gameoverScreen: document.getElementById("gameover-screen"),
     gameoverTitle: document.getElementById("gameover-title"),
     gameoverReason: document.getElementById("gameover-reason"),
+    gameoverScore: document.getElementById("gameover-score"),
     victoryScreen: document.getElementById("victory-screen"),
     victoryScore: document.getElementById("victory-score"),
     victoryRestartBtn: document.getElementById("victory-restart-btn"),
@@ -556,6 +557,8 @@
   function triggerGameOver(title, reason) {
     ui.gameoverTitle.textContent = title;
     ui.gameoverReason.textContent = reason;
+    if (ui.gameoverScore) ui.gameoverScore.textContent = String(state.score);
+    audio.playWarning();
     setMode(GAME_STATE.GAMEOVER);
   }
 
