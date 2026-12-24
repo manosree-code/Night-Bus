@@ -765,24 +765,26 @@
         return;
       }
 
-      // Moving road obstacles in Level 2
+      // Moving road obstacles in Level 2: abandoned vehicles, road barriers, mysterious shadows
       state.obstacleTimer -= dt;
       if (state.obstacleTimer <= 0) {
-        const types = ["barricade", "log", "cone"];
+        const types = ["vehicle", "barrier", "shadow"];
         const type = types[Math.floor(Math.random() * types.length)];
-        const laneY = CONFIG.bus.minY + 12 + Math.random() * (CONFIG.bus.maxY - CONFIG.bus.minY - 24);
+        const laneY = CONFIG.bus.minY + 14 + Math.random() * (CONFIG.bus.maxY - CONFIG.bus.minY - 28);
         state.obstacles.push({
-          x: CONFIG.width + 80,
+          x: CONFIG.width + 110,
           y: laneY,
           baseY: laneY,
           type,
-          w: type === "log" ? 56 : type === "barricade" ? 42 : 24,
-          h: type === "log" ? 18 : type === "barricade" ? 26 : 24,
+          w: type === "vehicle" ? 112 : type === "barrier" ? 48 : 34,
+          h: type === "vehicle" ? 42 : type === "barrier" ? 28 : 68,
           swayPhase: Math.random() * Math.PI * 2,
-          swayAmp: type === "barricade" ? 24 : 0,
+          swayAmp: type === "shadow" ? 38 : type === "barrier" ? 18 : 0,
+          swaySpeed: type === "shadow" ? 3.2 : 2.1,
+          speedMult: type === "vehicle" ? 0.92 : type === "shadow" ? 1.18 : 1.04,
           hit: false,
         });
-        state.obstacleTimer = 1.65 + Math.random() * 1.45;
+        state.obstacleTimer = 1.6 + Math.random() * 1.4;
       }
 
       const busLeft = bus.x + 22;
@@ -790,29 +792,44 @@
       const busY = bus.y;
       for (let i = state.obstacles.length - 1; i >= 0; i--) {
         const ob = state.obstacles[i];
-        ob.x -= bus.speed * CONFIG.level2SpeedMultiplier * 1.05 * dt;
+        ob.x -= bus.speed * CONFIG.level2SpeedMultiplier * ob.speedMult * dt;
         if (ob.swayAmp > 0) {
           ob.y = Math.max(
             CONFIG.bus.minY,
-            Math.min(CONFIG.bus.maxY, ob.baseY + Math.sin(state.time * 2.4 + ob.swayPhase) * ob.swayAmp)
+            Math.min(CONFIG.bus.maxY, ob.baseY + Math.sin(state.time * ob.swaySpeed + ob.swayPhase) * ob.swayAmp)
           );
         }
 
+        const hitDistY = ob.type === "vehicle" ? 30 : 26;
         if (
           !ob.hit &&
-          ob.x + ob.w * 0.5 > busLeft &&
-          ob.x - ob.w * 0.5 < busRight &&
-          Math.abs(ob.y - busY) < 28
+          ob.x + ob.w * 0.48 > busLeft &&
+          ob.x - ob.w * 0.48 < busRight &&
+          Math.abs(ob.y - busY) < hitDistY
         ) {
           ob.hit = true;
-          bus.sanity = Math.max(0, bus.sanity - 18);
-          state.follower.distance = Math.max(30, state.follower.distance - 28);
-          state.powerDipDuration = 0.45;
-          audio.playClick(200);
-          showMessage("IMPACT! Steer with W/S to dodge road obstacles!", 2.4);
+          if (ob.type === "vehicle") {
+            bus.sanity = Math.max(0, bus.sanity - 24);
+            state.follower.distance = Math.max(30, state.follower.distance - 38);
+            state.powerDipDuration = 0.55;
+            audio.playClick(160);
+            showMessage("CRASH! You hit an abandoned vehicle!", 2.6);
+          } else if (ob.type === "shadow") {
+            bus.sanity = Math.max(0, bus.sanity - 22);
+            state.follower.distance = Math.max(30, state.follower.distance - 34);
+            state.powerDipDuration = 0.8;
+            audio.playClick(130);
+            showMessage("COLD SHIVER! A mysterious shadow struck the bus!", 2.8);
+          } else {
+            bus.sanity = Math.max(0, bus.sanity - 18);
+            state.follower.distance = Math.max(30, state.follower.distance - 26);
+            state.powerDipDuration = 0.4;
+            audio.playClick(210);
+            showMessage("IMPACT! Watch out for road barriers!", 2.4);
+          }
         }
 
-        if (ob.x < -100) {
+        if (ob.x < -140) {
           state.obstacles.splice(i, 1);
         }
       }
@@ -1853,35 +1870,76 @@
       ctx.ellipse(0, 6, ob.w * 0.55, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (ob.type === "barricade") {
-        ctx.fillStyle = "#2b2f36";
-        ctx.fillRect(-18, -22, 4, 24);
-        ctx.fillRect(14, -22, 4, 24);
-        ctx.fillStyle = "#d99b43";
-        ctx.fillRect(-22, -20, 44, 10);
-        ctx.fillStyle = "#14161a";
-        ctx.fillRect(-12, -20, 8, 10);
-        ctx.fillRect(4, -20, 8, 10);
-      } else if (ob.type === "log") {
-        ctx.fillStyle = "#3a2920";
+      if (ob.type === "vehicle") {
+        // Abandoned rusted car silhouette with flickering hazard tail-light
+        ctx.fillStyle = "#262324";
         ctx.beginPath();
-        ctx.roundRect(-28, -10, 56, 16, 6);
+        ctx.roundRect(-56, -26, 112, 24, [8, 12, 4, 4]);
         ctx.fill();
-        ctx.fillStyle = "#5c4233";
+        ctx.fillStyle = "#1d1c1f";
         ctx.beginPath();
-        ctx.arc(24, -2, 6, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Hazard cone
-        ctx.fillStyle = "#c94c24";
-        ctx.beginPath();
-        ctx.moveTo(-11, 2);
-        ctx.lineTo(0, -22);
-        ctx.lineTo(11, 2);
+        ctx.moveTo(-34, -26);
+        ctx.lineTo(-20, -44);
+        ctx.lineTo(20, -44);
+        ctx.lineTo(36, -26);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = "#f2e5c9";
-        ctx.fillRect(-6, -10, 12, 4);
+        // Broken windshield / side glass
+        ctx.fillStyle = "rgba(18, 24, 32, 0.9)";
+        ctx.fillRect(-18, -40, 18, 12);
+        ctx.fillRect(4, -40, 16, 12);
+        // Wheels
+        ctx.fillStyle = "#08090c";
+        ctx.beginPath();
+        ctx.arc(-34, -2, 10, 0, Math.PI * 2);
+        ctx.arc(34, -2, 10, 0, Math.PI * 2);
+        ctx.fill();
+        // Dim flickering hazard light
+        const blink = Math.sin(state.time * 9 + ob.swayPhase) > 0.1;
+        if (blink) {
+          ctx.fillStyle = "rgba(255, 110, 48, 0.85)";
+          ctx.fillRect(-56, -18, 5, 6);
+          const hg = ctx.createRadialGradient(-56, -15, 2, -56, -15, 32);
+          hg.addColorStop(0, "rgba(255, 110, 48, 0.4)");
+          hg.addColorStop(1, "rgba(255, 110, 48, 0)");
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(-56, -15, 32, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (ob.type === "barrier") {
+        // Road barrier with hazard stripes
+        ctx.fillStyle = "#2b2f36";
+        ctx.fillRect(-19, -24, 4, 28);
+        ctx.fillRect(15, -24, 4, 28);
+        ctx.fillStyle = "#d99b43";
+        ctx.fillRect(-24, -22, 48, 11);
+        ctx.fillStyle = "#14161a";
+        ctx.fillRect(-14, -22, 8, 11);
+        ctx.fillRect(4, -22, 8, 11);
+      } else {
+        // Mysterious shadow drifting across the road
+        const sway = Math.sin(state.time * 6 + ob.swayPhase) * 3;
+        const aura = ctx.createRadialGradient(0, -34, 4, 0, -34, 44);
+        aura.addColorStop(0, "rgba(110, 22, 28, 0.28)");
+        aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, -34, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(6, 7, 10, 0.92)";
+        ctx.beginPath();
+        ctx.moveTo(-14, 4);
+        ctx.quadraticCurveTo(-18 + sway, -38, 0, -64);
+        ctx.quadraticCurveTo(18 - sway, -38, 14, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Pale-crimson eyes
+        ctx.fillStyle = "rgba(255, 110, 110, 0.8)";
+        ctx.fillRect(-6, -48, 3, 2.5);
+        ctx.fillRect(3, -48, 3, 2.5);
       }
 
       ctx.restore();
