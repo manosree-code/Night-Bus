@@ -655,6 +655,7 @@
         }
       } else if (state.level === 2 && state.stopsCleared >= 5) {
         state.level = 3;
+        state.bus.y = 340;
         state.routeTimer = CONFIG.level3StopTimer;
         state.follower.distance = 160;
         state.follower.warnedClose = false;
@@ -664,7 +665,7 @@
           createBusStop(CONFIG.width + 260),
           createBusStop(CONFIG.width + 1080),
         ];
-        showMessage("LEVEL 3! Final stretch: +200 per safe stop (600 pts), 8s timer!", 4.5);
+        showMessage("LEVEL 3! The bus takes flight! +200 per safe stop (600 pts), 8s timer!", 4.6);
       } else if (state.level === 3 && state.stopsCleared >= 8) {
         updateHUD();
         triggerVictory();
@@ -900,12 +901,14 @@
           : CONFIG.bus.roadSpeed;
     bus.speed += (targetSpeed - bus.speed) * Math.min(1, dt * 4.5);
 
+    const steerSpeed = state.level >= 3 ? 255 : CONFIG.bus.steerSpeed;
     bus.vx = moveX * CONFIG.bus.moveXSpeed;
-    bus.vy = moveY * CONFIG.bus.steerSpeed;
+    bus.vy = moveY * steerSpeed;
 
     const maxBusX = state.level === 1 ? 920 : CONFIG.bus.maxX;
+    const minBusY = state.level >= 3 ? 165 : CONFIG.bus.minY;
     bus.x = Math.max(CONFIG.bus.minX, Math.min(maxBusX, bus.x + bus.vx * dt));
-    bus.y = Math.max(CONFIG.bus.minY, Math.min(CONFIG.bus.maxY, bus.y + bus.vy * dt));
+    bus.y = Math.max(minBusY, Math.min(CONFIG.bus.maxY, bus.y + bus.vy * dt));
 
     // Subtle suspension pitch when steering or accelerating/braking
     const targetPitch = moveY * 0.022 + moveX * -0.012;
@@ -971,7 +974,10 @@
       if (state.obstacleTimer <= 0) {
         const types = ["vehicle", "barrier", "shadow"];
         const type = types[Math.floor(Math.random() * types.length)];
-        const laneY = CONFIG.bus.minY + 14 + Math.random() * (CONFIG.bus.maxY - CONFIG.bus.minY - 28);
+        const laneY =
+          state.level >= 3 && type === "shadow"
+            ? 190 + Math.random() * 440
+            : CONFIG.bus.minY + 14 + Math.random() * (CONFIG.bus.maxY - CONFIG.bus.minY - 28);
         state.obstacles.push({
           x: CONFIG.width + 110,
           y: laneY,
@@ -997,8 +1003,9 @@
         const ob = state.obstacles[i];
         ob.x -= bus.speed * obLevelMult * ob.speedMult * dt;
         if (ob.swayAmp > 0) {
+          const obMinY = state.level >= 3 && ob.type === "shadow" ? 165 : CONFIG.bus.minY;
           ob.y = Math.max(
-            CONFIG.bus.minY,
+            obMinY,
             Math.min(CONFIG.bus.maxY, ob.baseY + Math.sin(state.time * ob.swaySpeed + ob.swayPhase) * ob.swayAmp)
           );
         }
@@ -1574,11 +1581,15 @@
     const chassisTop = chassisBottom - h;
     const cabinAlpha = getBusLightFactor();
 
-    // Ground contact shadow on wet asphalt
+    // Ground contact shadow (fades and shrinks as the bus flies higher in Level 3)
+    const altitude = Math.max(0, 560 - bus.y);
+    const shadowScale = Math.max(0.35, 1 - altitude / 520);
+    const shadowAlpha = Math.max(0.18, 0.74 - altitude / 540);
+    const shadowY = Math.max(by + 3, 592);
     ctx.save();
-    ctx.fillStyle = "rgba(0, 0, 0, 0.74)";
+    ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha})`;
     ctx.beginPath();
-    ctx.ellipse(bx + w * 0.5, by + 3, w * 0.52, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(bx + w * 0.5, shadowY, w * 0.52 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Subtle crimson taillight reflection on wet road behind bus
@@ -1831,6 +1842,19 @@
       ctx.beginPath();
       ctx.arc(wx, chassisBottom, wheelR + 4, Math.PI, Math.PI * 2);
       ctx.fill();
+
+      // Hover-thruster glow under wheels when flying in Level 3
+      if (state.level >= 3) {
+        const pulse = 0.72 + Math.sin(state.time * 16) * 0.18;
+        const thrust = ctx.createRadialGradient(wx, by + 4, 2, wx, by + 18, 34);
+        thrust.addColorStop(0, `rgba(115, 220, 210, ${0.72 * pulse})`);
+        thrust.addColorStop(0.5, `rgba(80, 175, 195, ${0.28 * pulse})`);
+        thrust.addColorStop(1, "rgba(80, 175, 195, 0)");
+        ctx.fillStyle = thrust;
+        ctx.beginPath();
+        ctx.arc(wx, by + 14, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Spinning wheels
