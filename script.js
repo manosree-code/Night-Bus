@@ -2112,17 +2112,23 @@
     ctx.ellipse(0, 2, 22, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eerie mist aura around the creature
+    // Eerie mist aura around the creature (green toxic glow in Level 5)
     const aura = ctx.createRadialGradient(0, -52, 6, 0, -52, 68);
-    aura.addColorStop(0, `rgba(120, 18, 22, ${0.14 + closeness * 0.22})`);
-    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    if (state.level >= 5) {
+      aura.addColorStop(0, `rgba(45, 210, 95, ${0.26 + closeness * 0.28})`);
+      aura.addColorStop(0.55, `rgba(220, 45, 45, ${0.14 + closeness * 0.16})`);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    } else {
+      aura.addColorStop(0, `rgba(120, 18, 22, ${0.14 + closeness * 0.22})`);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    }
     ctx.fillStyle = aura;
     ctx.beginPath();
     ctx.arc(0, -52, 68, 0, Math.PI * 2);
     ctx.fill();
 
-    // Gaunt, elongated limbs
-    ctx.strokeStyle = "#050608";
+    // Gaunt, elongated limbs (green in Level 5)
+    ctx.strokeStyle = state.level >= 5 ? "#1f7a38" : "#050608";
     ctx.lineCap = "round";
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -2132,8 +2138,8 @@
     ctx.lineTo(7 - stride, 0);
     ctx.stroke();
 
-    // Hunched torso & tattered silhouette
-    ctx.fillStyle = "#050608";
+    // Hunched torso & tattered silhouette (crimson red in Level 5)
+    ctx.fillStyle = state.level >= 5 ? "#b52323" : "#050608";
     ctx.beginPath();
     ctx.moveTo(-14, -36 + lurch * 0.5);
     ctx.quadraticCurveTo(-18, -76 + lurch, 2, -88 + lurch);
@@ -2141,20 +2147,39 @@
     ctx.closePath();
     ctx.fill();
 
-    // Long reaching claw-like arm toward the bus
+    // Yellow & green spines/markings on the Level 5 monster
+    if (state.level >= 5) {
+      ctx.fillStyle = "#e8c438";
+      ctx.fillRect(-5, -74 + lurch, 10, 4);
+      ctx.fillStyle = "#29a84a";
+      ctx.fillRect(-7, -60 + lurch, 14, 5);
+    }
+
+    // Long reaching claw-like arm toward the bus (yellow-tipped claw in Level 5)
+    ctx.strokeStyle = state.level >= 5 ? "#b52323" : "#050608";
     ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.moveTo(8, -68 + lurch);
     ctx.quadraticCurveTo(22, -62 + lurch, 30, -52 + lurch);
     ctx.stroke();
+    if (state.level >= 5) {
+      ctx.fillStyle = "#f0d443";
+      ctx.beginPath();
+      ctx.arc(31, -51 + lurch, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Head
+    // Head (green in Level 5)
+    ctx.fillStyle = state.level >= 5 ? "#268c42" : "#050608";
     ctx.beginPath();
     ctx.arc(4, -95 + lurch, 10.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glowing pale-crimson eyes staring at the bus
-    ctx.fillStyle = `rgba(255, 110, 110, ${0.75 + closeness * 0.25})`;
+    // Glowing eyes staring at the bus (bright yellow in Level 5, pale-crimson otherwise)
+    ctx.fillStyle =
+      state.level >= 5
+        ? `rgba(255, 226, 65, ${0.88 + closeness * 0.12})`
+        : `rgba(255, 110, 110, ${0.75 + closeness * 0.25})`;
     ctx.fillRect(6, -97 + lurch, 3, 2.5);
     ctx.fillRect(11, -97 + lurch, 3, 2.5);
 
