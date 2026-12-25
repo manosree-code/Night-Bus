@@ -1914,7 +1914,6 @@
 
       // Hover-thruster glow under wheels only while flying in Level 3 & Level 4
       if (state.level === 3 || state.level === 4) {
-      if (state.level >= 3) {
         const pulse = 0.72 + Math.sin(state.time * 16) * 0.18;
         const thrust = ctx.createRadialGradient(wx, by + 4, 2, wx, by + 18, 34);
         thrust.addColorStop(0, `rgba(115, 220, 210, ${0.72 * pulse})`);
