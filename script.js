@@ -151,6 +151,13 @@
     trainingSafeCount: 0,
     obstacles: [],
     obstacleTimer: 1.8,
+    level5FrontTree: { x: 1040, height: 220, width: 84 },
+    level5Bats: [
+      { offsetX: 390, y: 310, phase: 0.2, speed: 120 },
+      { offsetX: 470, y: 265, phase: 1.6, speed: 145 },
+      { offsetX: 545, y: 335, phase: 3.1, speed: 130 },
+      { offsetX: 625, y: 285, phase: 4.5, speed: 155 },
+    ],
     follower: {
       distance: 270,
       warnedClose: false,
@@ -529,6 +536,7 @@
     state.trainingSafeCount = 0;
     state.obstacles = [];
     state.obstacleTimer = 1.8;
+    state.level5FrontTree.x = 1040;
     state.follower.distance = 270;
     state.follower.warnedClose = false;
     state.busStops = createTrainingStops();
@@ -894,6 +902,21 @@
             showMessage("You drove past a safe bus stop...", 2.4);
           }
           state.busStops[i] = createBusStop(CONFIG.width + 420 + Math.random() * 460);
+        }
+      }
+    }
+
+    // Level 5 foreground: looming tree & 4 black bat-like birds in front of the bus
+    if (state.level >= 5) {
+      state.level5FrontTree.x -= state.bus.speed * CONFIG.level5SpeedMultiplier * 1.08 * dt;
+      if (state.level5FrontTree.x < -160) {
+        state.level5FrontTree.x = CONFIG.width + 180 + Math.random() * 240;
+      }
+      for (const bat of state.level5Bats) {
+        bat.offsetX -= bat.speed * dt;
+        if (bat.offsetX < 180) {
+          bat.offsetX = 760 + Math.random() * 220;
+          bat.y = 240 + Math.random() * 140;
         }
       }
     }
@@ -2273,6 +2296,60 @@
     }
   }
 
+  function drawLevel5Foreground() {
+    if (state.level < 5) return;
+
+    // Gnarled dark tree passing in front of the bus along the foreground edge
+    const tree = state.level5FrontTree;
+    ctx.save();
+    ctx.fillStyle = "#040508";
+    drawTreeSilhouette(
+      ctx,
+      { x: tree.x, width: tree.width, height: tree.height, kind: "dead", lean: -16 },
+      720,
+      1
+    );
+
+    // 4 black bat-like birds flying in front of the bus
+    const busFrontX = state.bus.x + CONFIG.bus.width;
+    for (const bat of state.level5Bats) {
+      const bx = busFrontX + (bat.offsetX - 360);
+      const by = bat.y + Math.sin(state.time * 4.2 + bat.phase) * 16;
+      const flap = Math.sin(state.time * 16 + bat.phase) * 11;
+
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.fillStyle = "#050507";
+      ctx.strokeStyle = "#050507";
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+
+      // Scalloped bat wings
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-12, -10 - flap, -22, -2 - flap * 0.6);
+      ctx.quadraticCurveTo(-12, 3, 0, 2);
+      ctx.quadraticCurveTo(12, 3, 22, -2 - flap * 0.6);
+      ctx.quadraticCurveTo(12, -10 - flap, 0, 0);
+      ctx.fill();
+
+      // Small bat body & pointed ears
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 4.5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-3, -4);
+      ctx.lineTo(-4, -9);
+      ctx.lineTo(-1, -5);
+      ctx.moveTo(3, -4);
+      ctx.lineTo(4, -9);
+      ctx.lineTo(1, -5);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function render() {
     drawNightOutside();
     drawBusStops();
@@ -2280,6 +2357,7 @@
     drawRainOverlay();
     drawFollower();
     drawPlayerBus();
+    drawLevel5Foreground();
     drawLightingMask();
     drawFogBand(ctx, 2, 0.42);
     drawBusStopPrompt();
