@@ -39,6 +39,8 @@
     routeDurationSec: 120,
     level2StopTimer: 12,
     level2SpeedMultiplier: 1.55,
+    level3StopTimer: 8,
+    level3SpeedMultiplier: 1.85,
     streetlightInterval: 980,
     rainCount: 165,
     treeCount: 44,
@@ -625,7 +627,8 @@
 
     if (stop.isSafe) {
       state.stopsCleared += 1;
-      state.score += 100;
+      const stopPoints = state.level >= 3 ? 200 : 100;
+      state.score += stopPoints;
       state.bus.sanity = Math.min(100, state.bus.sanity + 18);
       state.bus.battery = Math.min(100, state.bus.battery + 25);
       state.follower.distance = Math.min(310, state.follower.distance + 85);
@@ -650,10 +653,26 @@
         } else {
           showMessage("Good choice! Lit stops are SAFE (+100). Find the other safe stop!", 3.8);
         }
-      } else if (state.stopsCleared >= 5) {
+      } else if (state.level === 2 && state.stopsCleared >= 5) {
+        state.level = 3;
+        state.routeTimer = CONFIG.level3StopTimer;
+        state.follower.distance = 160;
+        state.follower.warnedClose = false;
+        state.obstacles = [];
+        state.obstacleTimer = 0.85;
+        state.busStops = [
+          createBusStop(CONFIG.width + 260),
+          createBusStop(CONFIG.width + 1080),
+        ];
+        showMessage("LEVEL 3! Final stretch: +200 per safe stop (600 pts), 8s timer!", 4.5);
+      } else if (state.level === 3 && state.stopsCleared >= 8) {
         updateHUD();
         triggerVictory();
         return;
+      } else if (state.level === 3) {
+        const nextTimer = Math.max(6, CONFIG.level3StopTimer - (state.stopsCleared - 5));
+        state.routeTimer = nextTimer;
+        showMessage(`Level 3 stop! +200 Score • ${nextTimer}s left!`, 3.4);
       } else {
         const nextTimer = Math.max(7, CONFIG.level2StopTimer - Math.floor((state.stopsCleared - 2) * 0.6));
         state.routeTimer = nextTimer;
@@ -750,7 +769,12 @@
   // 7. UPDATE LOOP
   // =========================================================================
   function updateEnvironment(dt) {
-    const levelMult = state.level >= 2 ? CONFIG.level2SpeedMultiplier : 1.0;
+    const levelMult =
+      state.level >= 3
+        ? CONFIG.level3SpeedMultiplier
+        : state.level === 2
+          ? CONFIG.level2SpeedMultiplier
+          : 1.0;
     const speedRatio = (state.bus.speed / CONFIG.bus.roadSpeed) * levelMult;
     state.roadOffset = (state.roadOffset + state.bus.speed * levelMult * dt) % 140;
     audio.updateEngineSpeed(speedRatio);
@@ -961,15 +985,17 @@
           speedMult: type === "vehicle" ? 0.92 : type === "shadow" ? 1.18 : 1.04,
           hit: false,
         });
-        state.obstacleTimer = 1.6 + Math.random() * 1.4;
+        state.obstacleTimer = state.level >= 3 ? 0.95 + Math.random() * 0.95 : 1.6 + Math.random() * 1.4;
       }
 
       const busLeft = bus.x + 22;
       const busRight = bus.x + CONFIG.bus.width - 18;
       const busY = bus.y;
+      const obLevelMult =
+        state.level >= 3 ? CONFIG.level3SpeedMultiplier : CONFIG.level2SpeedMultiplier;
       for (let i = state.obstacles.length - 1; i >= 0; i--) {
         const ob = state.obstacles[i];
-        ob.x -= bus.speed * CONFIG.level2SpeedMultiplier * ob.speedMult * dt;
+        ob.x -= bus.speed * obLevelMult * ob.speedMult * dt;
         if (ob.swayAmp > 0) {
           ob.y = Math.max(
             CONFIG.bus.minY,
@@ -1029,9 +1055,10 @@
         );
       }
 
-      // Mysterious shadow follower creeps closer faster in Level 2
+      // Mysterious shadow follower creeps closer faster in Level 2 & Level 3
       const speedFactor = moveX > 0 ? 0.45 : moveX < 0 ? 1.85 : 1.0;
-      const pursuitRate = 7.2 + Math.min(4.0, Math.max(0, state.stopsCleared - 2) * 0.45);
+      const baseRate = state.level >= 3 ? 9.4 : 7.2;
+      const pursuitRate = baseRate + Math.min(4.0, Math.max(0, state.stopsCleared - 2) * 0.45);
       state.follower.distance -= pursuitRate * speedFactor * dt;
       if (state.follower.distance < 95 && !state.follower.warnedClose) {
         state.follower.warnedClose = true;
