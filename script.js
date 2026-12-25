@@ -41,6 +41,8 @@
     level2SpeedMultiplier: 1.55,
     level3StopTimer: 16,
     level3SpeedMultiplier: 1.85,
+    level4StopTimer: 10,
+    level4SpeedMultiplier: 2.15,
     streetlightInterval: 980,
     rainCount: 165,
     treeCount: 44,
@@ -667,9 +669,25 @@
         ];
         showMessage("LEVEL 3! The bus takes flight! +200 per safe stop (600 pts), 16s timer!", 4.6);
       } else if (state.level === 3 && state.stopsCleared >= 8) {
+        state.level = 4;
+        state.routeTimer = CONFIG.level4StopTimer;
+        state.follower.distance = 145;
+        state.follower.warnedClose = false;
+        state.obstacles = [];
+        state.obstacleTimer = 0.7;
+        state.busStops = [
+          createBusStop(CONFIG.width + 260),
+          createBusStop(CONFIG.width + 1040),
+        ];
+        showMessage("LEVEL 4! Final Chase: The shadow is sprinting! 10s timer!", 4.6);
+      } else if (state.level === 4 && state.stopsCleared >= 11) {
         updateHUD();
         triggerVictory();
         return;
+      } else if (state.level === 4) {
+        const nextTimer = Math.max(7, CONFIG.level4StopTimer - (state.stopsCleared - 8));
+        state.routeTimer = nextTimer;
+        showMessage(`Level 4 stop! +200 Score • ${nextTimer}s left!`, 3.4);
       } else if (state.level === 3) {
         const nextTimer = Math.max(12, CONFIG.level3StopTimer - (state.stopsCleared - 5) * 2);
         state.routeTimer = nextTimer;
@@ -771,11 +789,13 @@
   // =========================================================================
   function updateEnvironment(dt) {
     const levelMult =
-      state.level >= 3
-        ? CONFIG.level3SpeedMultiplier
-        : state.level === 2
-          ? CONFIG.level2SpeedMultiplier
-          : 1.0;
+      state.level >= 4
+        ? CONFIG.level4SpeedMultiplier
+        : state.level === 3
+          ? CONFIG.level3SpeedMultiplier
+          : state.level === 2
+            ? CONFIG.level2SpeedMultiplier
+            : 1.0;
     const speedRatio = (state.bus.speed / CONFIG.bus.roadSpeed) * levelMult;
     state.roadOffset = (state.roadOffset + state.bus.speed * levelMult * dt) % 140;
     audio.updateEngineSpeed(speedRatio);
@@ -991,14 +1011,23 @@
           speedMult: type === "vehicle" ? 0.92 : type === "shadow" ? 1.18 : 1.04,
           hit: false,
         });
-        state.obstacleTimer = state.level >= 3 ? 0.95 + Math.random() * 0.95 : 1.6 + Math.random() * 1.4;
+        state.obstacleTimer =
+          state.level >= 4
+            ? 0.72 + Math.random() * 0.75
+            : state.level === 3
+              ? 0.95 + Math.random() * 0.95
+              : 1.6 + Math.random() * 1.4;
       }
 
       const busLeft = bus.x + 22;
       const busRight = bus.x + CONFIG.bus.width - 18;
       const busY = bus.y;
       const obLevelMult =
-        state.level >= 3 ? CONFIG.level3SpeedMultiplier : CONFIG.level2SpeedMultiplier;
+        state.level >= 4
+          ? CONFIG.level4SpeedMultiplier
+          : state.level === 3
+            ? CONFIG.level3SpeedMultiplier
+            : CONFIG.level2SpeedMultiplier;
       for (let i = state.obstacles.length - 1; i >= 0; i--) {
         const ob = state.obstacles[i];
         ob.x -= bus.speed * obLevelMult * ob.speedMult * dt;
@@ -1062,23 +1091,23 @@
         );
       }
 
-      // Mysterious shadow follower creeps closer faster in Level 2 & Level 3
+      // Mysterious shadow follower creeps closer faster in Level 2, 3 & sprints in Level 4
       const speedFactor = moveX > 0 ? 0.45 : moveX < 0 ? 1.85 : 1.0;
-      const baseRate = state.level >= 3 ? 9.4 : 7.2;
-      const pursuitRate = baseRate + Math.min(4.0, Math.max(0, state.stopsCleared - 2) * 0.45);
+      const baseRate = state.level >= 4 ? 16.5 : state.level === 3 ? 9.4 : 7.2;
+      const pursuitRate = baseRate + Math.min(4.5, Math.max(0, state.stopsCleared - 2) * 0.45);
       state.follower.distance -= pursuitRate * speedFactor * dt;
       if (state.follower.distance < 95 && !state.follower.warnedClose) {
         state.follower.warnedClose = true;
         audio.playWarning();
         showMessage("Something is right behind the bus...", 3.2);
       }
-      if (state.follower.distance < 150 && Math.random() < dt * 2.2) {
+      if (state.follower.distance < 150 && Math.random() < dt * (state.level >= 4 ? 4.2 : 2.2)) {
         audio.playFootstep();
       }
       if (state.follower.distance <= 26) {
         triggerGameOver(
-          "IT CAUGHT UP",
-          "The shadow reached the rear doors and forced them open."
+          "YOU WERE CAUGHT",
+          "You were caught by the dark shadow figure at the back of the bus."
         );
       }
     }
