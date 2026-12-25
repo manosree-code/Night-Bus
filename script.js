@@ -39,7 +39,7 @@
     routeDurationSec: 120,
     level2StopTimer: 12,
     level2SpeedMultiplier: 1.55,
-    level3StopTimer: 8,
+    level3StopTimer: 16,
     level3SpeedMultiplier: 1.85,
     streetlightInterval: 980,
     rainCount: 165,
@@ -665,13 +665,13 @@
           createBusStop(CONFIG.width + 260),
           createBusStop(CONFIG.width + 1080),
         ];
-        showMessage("LEVEL 3! The bus takes flight! +200 per safe stop (600 pts), 8s timer!", 4.6);
+        showMessage("LEVEL 3! The bus takes flight! +200 per safe stop (600 pts), 16s timer!", 4.6);
       } else if (state.level === 3 && state.stopsCleared >= 8) {
         updateHUD();
         triggerVictory();
         return;
       } else if (state.level === 3) {
-        const nextTimer = Math.max(6, CONFIG.level3StopTimer - (state.stopsCleared - 5));
+        const nextTimer = Math.max(12, CONFIG.level3StopTimer - (state.stopsCleared - 5) * 2);
         state.routeTimer = nextTimer;
         showMessage(`Level 3 stop! +200 Score • ${nextTimer}s left!`, 3.4);
       } else {
@@ -1662,11 +1662,17 @@
     ctx.fill();
     ctx.fillRect(bx + 188, chassisTop - 5, 34, 6);
 
-    // Main bus body shell
+    // Main bus body shell (deep crimson red in Level 3)
     const bodyGrad = ctx.createLinearGradient(0, chassisTop, 0, chassisBottom);
-    bodyGrad.addColorStop(0, "#242c38");
-    bodyGrad.addColorStop(0.55, "#192029");
-    bodyGrad.addColorStop(1, "#0f141a");
+    if (state.level >= 3) {
+      bodyGrad.addColorStop(0, "#7c191f");
+      bodyGrad.addColorStop(0.55, "#541015");
+      bodyGrad.addColorStop(1, "#2f080b");
+    } else {
+      bodyGrad.addColorStop(0, "#242c38");
+      bodyGrad.addColorStop(0.55, "#192029");
+      bodyGrad.addColorStop(1, "#0f141a");
+    }
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
     ctx.moveTo(bx + 10, chassisTop);
@@ -1694,7 +1700,7 @@
     }
 
     // Lower skirt & weathered amber transit stripe
-    ctx.fillStyle = "#0b0e13";
+    ctx.fillStyle = state.level >= 3 ? "#1f0709" : "#0b0e13";
     ctx.fillRect(bx + 2, chassisBottom - 24, w - 5, 22);
     ctx.fillStyle = "#a56e28";
     ctx.fillRect(bx + 4, chassisBottom - 40, w - 10, 6);
