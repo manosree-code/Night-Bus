@@ -43,6 +43,8 @@
     level3SpeedMultiplier: 1.85,
     level4StopTimer: 10,
     level4SpeedMultiplier: 2.15,
+    level5StopTimer: 9,
+    level5SpeedMultiplier: 2.3,
     streetlightInterval: 980,
     rainCount: 165,
     treeCount: 44,
@@ -74,6 +76,7 @@
   const ui = {
     hud: document.getElementById("hud"),
     hudLevel: document.getElementById("hud-level"),
+    hudKm: document.getElementById("hud-km"),
     hudScore: document.getElementById("hud-score"),
     hudStop: document.getElementById("hud-stop"),
     hudSafeStops: document.getElementById("hud-safe-stops"),
@@ -143,6 +146,7 @@
     activeBusStop: null,
     stopsCleared: 0,
     score: 0,
+    kilometers: 0,
     level: 1,
     trainingSafeCount: 0,
     obstacles: [],
@@ -520,6 +524,7 @@
     state.activeBusStop = null;
     state.stopsCleared = 0;
     state.score = 0;
+    state.kilometers = 0;
     state.level = 1;
     state.trainingSafeCount = 0;
     state.obstacles = [];
@@ -581,6 +586,7 @@
 
   function updateHUD() {
     ui.hudLevel.textContent = String(state.level);
+    if (ui.hudKm) ui.hudKm.textContent = state.kilometers.toFixed(1);
     ui.hudScore.textContent = String(state.score);
     ui.hudStop.textContent = state.level === 1 ? "TRAIN" : formatTime(state.routeTimer);
     ui.hudStop.style.color = state.level >= 2 && state.routeTimer < 5 ? "#e06565" : "";
@@ -681,9 +687,26 @@
         ];
         showMessage("LEVEL 4! Final Chase: The shadow is sprinting! 10s timer!", 4.6);
       } else if (state.level === 4 && state.stopsCleared >= 11) {
+        state.level = 5;
+        state.bus.y = CONFIG.bus.startY;
+        state.routeTimer = CONFIG.level5StopTimer;
+        state.follower.distance = 135;
+        state.follower.warnedClose = false;
+        state.obstacles = [];
+        state.obstacleTimer = 0.65;
+        state.busStops = [
+          createBusStop(CONFIG.width + 260),
+          createBusStop(CONFIG.width + 1040),
+        ];
+        showMessage("LEVEL 5! Bus landed on the road! Outrun the tri-color monster!", 4.6);
+      } else if (state.level === 5 && state.stopsCleared >= 14) {
         updateHUD();
         triggerVictory();
         return;
+      } else if (state.level === 5) {
+        const nextTimer = Math.max(6, CONFIG.level5StopTimer - (state.stopsCleared - 11));
+        state.routeTimer = nextTimer;
+        showMessage(`Level 5 stop! +200 Score • ${nextTimer}s left!`, 3.4);
       } else if (state.level === 4) {
         const nextTimer = Math.max(7, CONFIG.level4StopTimer - (state.stopsCleared - 8));
         state.routeTimer = nextTimer;
@@ -789,15 +812,20 @@
   // =========================================================================
   function updateEnvironment(dt) {
     const levelMult =
-      state.level >= 4
-        ? CONFIG.level4SpeedMultiplier
-        : state.level === 3
-          ? CONFIG.level3SpeedMultiplier
-          : state.level === 2
-            ? CONFIG.level2SpeedMultiplier
-            : 1.0;
+      state.level >= 5
+        ? CONFIG.level5SpeedMultiplier
+        : state.level === 4
+          ? CONFIG.level4SpeedMultiplier
+          : state.level === 3
+            ? CONFIG.level3SpeedMultiplier
+            : state.level === 2
+              ? CONFIG.level2SpeedMultiplier
+              : 1.0;
     const speedRatio = (state.bus.speed / CONFIG.bus.roadSpeed) * levelMult;
     state.roadOffset = (state.roadOffset + state.bus.speed * levelMult * dt) % 140;
+    if (state.mode === GAME_STATE.PLAYING) {
+      state.kilometers += (state.bus.speed * levelMult * dt) / 220;
+    }
     audio.updateEngineSpeed(speedRatio);
     state.busBounce =
       Math.sin(state.time * (8.5 + speedRatio * 2.5)) * 1.15 +
@@ -921,12 +949,12 @@
           : CONFIG.bus.roadSpeed;
     bus.speed += (targetSpeed - bus.speed) * Math.min(1, dt * 4.5);
 
-    const steerSpeed = state.level >= 3 ? 255 : CONFIG.bus.steerSpeed;
+    const steerSpeed = state.level === 3 || state.level === 4 ? 255 : CONFIG.bus.steerSpeed;
     bus.vx = moveX * CONFIG.bus.moveXSpeed;
     bus.vy = moveY * steerSpeed;
 
     const maxBusX = state.level === 1 ? 920 : CONFIG.bus.maxX;
-    const minBusY = state.level >= 3 ? 165 : CONFIG.bus.minY;
+    const minBusY = state.level === 3 || state.level === 4 ? 165 : CONFIG.bus.minY;
     bus.x = Math.max(CONFIG.bus.minX, Math.min(maxBusX, bus.x + bus.vx * dt));
     bus.y = Math.max(minBusY, Math.min(CONFIG.bus.maxY, bus.y + bus.vy * dt));
 
@@ -1023,11 +1051,13 @@
       const busRight = bus.x + CONFIG.bus.width - 18;
       const busY = bus.y;
       const obLevelMult =
-        state.level >= 4
-          ? CONFIG.level4SpeedMultiplier
-          : state.level === 3
-            ? CONFIG.level3SpeedMultiplier
-            : CONFIG.level2SpeedMultiplier;
+        state.level >= 5
+          ? CONFIG.level5SpeedMultiplier
+          : state.level === 4
+            ? CONFIG.level4SpeedMultiplier
+            : state.level === 3
+              ? CONFIG.level3SpeedMultiplier
+              : CONFIG.level2SpeedMultiplier;
       for (let i = state.obstacles.length - 1; i >= 0; i--) {
         const ob = state.obstacles[i];
         ob.x -= bus.speed * obLevelMult * ob.speedMult * dt;
@@ -1882,7 +1912,8 @@
       ctx.arc(wx, chassisBottom, wheelR + 4, Math.PI, Math.PI * 2);
       ctx.fill();
 
-      // Hover-thruster glow under wheels when flying in Level 3
+      // Hover-thruster glow under wheels only while flying in Level 3 & Level 4
+      if (state.level === 3 || state.level === 4) {
       if (state.level >= 3) {
         const pulse = 0.72 + Math.sin(state.time * 16) * 0.18;
         const thrust = ctx.createRadialGradient(wx, by + 4, 2, wx, by + 18, 34);
