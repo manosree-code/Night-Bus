@@ -1691,9 +1691,13 @@
     ctx.fill();
     ctx.fillRect(bx + 188, chassisTop - 5, 34, 6);
 
-    // Main bus body shell (deep crimson red in Level 3)
+    // Main bus body shell (crimson red in Level 3, dark brown in Level 4)
     const bodyGrad = ctx.createLinearGradient(0, chassisTop, 0, chassisBottom);
-    if (state.level >= 3) {
+    if (state.level >= 4) {
+      bodyGrad.addColorStop(0, "#754726");
+      bodyGrad.addColorStop(0.55, "#4f2e17");
+      bodyGrad.addColorStop(1, "#2b180c");
+    } else if (state.level === 3) {
       bodyGrad.addColorStop(0, "#7c191f");
       bodyGrad.addColorStop(0.55, "#541015");
       bodyGrad.addColorStop(1, "#2f080b");
@@ -1729,7 +1733,7 @@
     }
 
     // Lower skirt & weathered amber transit stripe
-    ctx.fillStyle = state.level >= 3 ? "#1f0709" : "#0b0e13";
+    ctx.fillStyle = state.level >= 4 ? "#1a0f07" : state.level === 3 ? "#1f0709" : "#0b0e13";
     ctx.fillRect(bx + 2, chassisBottom - 24, w - 5, 22);
     ctx.fillStyle = "#a56e28";
     ctx.fillRect(bx + 4, chassisBottom - 40, w - 10, 6);
